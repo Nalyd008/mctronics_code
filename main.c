@@ -56,6 +56,10 @@ void _ISR _T2Interrupt(void){
     _T2IF = 0;
     timer2Done = 1;
 }
+void _ISR _CNInterrupt(void){
+    _CNIF = 0;
+    
+}
 
 
 // HELPER FUNCTIONS
@@ -180,7 +184,7 @@ void depositBall(){
   
     //move forward
     stopForSeconds(2);
-    onds(countsPerDegreesPerSecond(360),5,FORWARD);
+//    onds(countsPerDegreesPerSecond(360),5,FORWARD);
     stopForSeconds(2);
     turnForDegrees(540,90,checkBallColor());
     stopForSeconds(2);
@@ -309,9 +313,6 @@ void PingPongPickUp(){
     turnForDegrees(540, 90, RIGHT);
     currentState = FOLLOW_LINE; 
 }
-//tell it to go back to line follow
-//code to read the ping pong ball here
-
 // END NEW STUFF
 
 // SETUP FUNCTIONS
@@ -444,10 +445,10 @@ int main(){
                 if(1 == 1){
                     checkForBox();
                 }
-                if(_RA1 == 1) //make sure this is pin 2
-                {
-                currentState = PingPongPickUp;
-                }
+//                if(_RB12 == 1) //make sure this is pin 15
+//                {
+//                currentState = PingPongPickUp;
+//                }
                 break;
             case (NAVIGATE_CANYON):
                 _LATA0 = 0;
