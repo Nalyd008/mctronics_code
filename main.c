@@ -56,9 +56,9 @@ void _ISR _T2Interrupt(void){
     _T2IF = 0;
     timer2Done = 1;
 }
-void _ISR _CNInterrupt(void){
-    _CNIF = 0;
-    
+void_attribute_((interrupt, no_auto_psv)) _INT2Interrupt(void){
+    _INTOIF = 0;
+    //do something here
 }
 
 
