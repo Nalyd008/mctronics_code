@@ -76,7 +76,7 @@
 #define THRESHOLD_SATELLITE_LEFT_SHARP_VOLTAGE .4 // greater than
 #define THRESHOLD_SATELLITE_RIGHT_SHARP_VOLTAGE .4 // greater than
 #define SATELLITE_SERVO_STARTING_DUTY_CYCLE .1 // varies from .1 to .2 for max and min of servo
-#define THRESHOLD_SATELLITE_IR_VOLTAGE .4 // less than
+#define THRESHOLD_SATELLITE_IR_VOLTAGE .5 // less than
 
 
 unsigned char timer1Done = 0;
@@ -372,10 +372,10 @@ void lineFollow(){
     setMotorSpeed(countsPerDegreesPerSecond(leftSpeed),FORWARD,LEFT);
     setMotorSpeed(countsPerDegreesPerSecond(rightSpeed),FORWARD,RIGHT);
 
-//    double QRDcolor = convertAnalogToVoltage(BALL_QRD_ANALOG);
-//    if(QRDcolor < 0.5){
-//        adjustSatellite();
-//    }
+    double QRDcolor = convertAnalogToVoltage(BALL_QRD_ANALOG);
+    if(QRDcolor < 0.5){
+        adjustSatellite();
+    }
 }
 void checkForLine(){
     double leftLight = convertAnalogToVoltage(LEFT_QRD_ANALOG);
@@ -416,27 +416,25 @@ void checkForBox(){
 //tell it to go back to line follow
 //code to read the ping pong ball here
 void adjustSatellite(){
-    driveForSeconds(360, 2, FORWARD);
-    turnForDegrees(540,90,LEFT);
-    setMotorSpeed(540,FORWARD,LEFT);
-    setMotorSpeed(540,FORWARD,RIGHT);
-    currentState = STOPPED;
-//    while(convertAnalogToVoltage(LEFT_SHARP_ANALOG) > THRESHOLD_SATELLITE_LEFT_SHARP_VOLTAGE && convertAnalogToVoltage(RIGHT_SHARP_ANALOG) > THRESHOLD_SATELLITE_RIGHT_SHARP_VOLTAGE){} //ADJUST THESE VALUES
-//
-//    setMotorSpeed(0,FORWARD,LEFT);
-//    setMotorSpeed(0,FORWARD,RIGHT);
-//
-//    currentState = STOPPED;
-//
-//    // CHANGE THESE NUMBERS TO BE ALIGNED WITH 50 HZ PERIOD 
-//    
-//    OC1R = timerCountsPerFrequncy(50); // Period of 20 ms
-//    OC1RS = OC1R * SATELLITE_SERVO_STARTING_DUTY_CYCLE; // Duty cylce varies from 1-2 ms for 0 - 180 degrees of servo (.1 - .2)
-//    while(convertAnalogToVoltage(SATELITE_IR_ANALOG) < THRESHOLD_SATELLITE_IR_VOLTAGE){ // ADJUST THESE VALUES
-//        OC1R+= 1; // Add increasing duty cycle
-//    }
-    
 
+    turnForDegrees(540,120,LEFT);
+    TMR1 = 0;
+    PR1 = timerCountsPerSecond(1.25);
+    timer1Done = 0;
+
+    while(!timer1Done){
+        lineFollow();
+    }
+    currentState = STOPPED;
+    OC1R = 250;       // TS tart servo with zero pulse width
+    OC1RS = 10000;    // Servo PWM period: about 20 ms
+    double IR = (ADC1BUF11 / 4096.);
+    while(IR < THRESHOLD_SATELLITE_IR_VOLTAGE&& OC1R < 1250){
+        OC1R += 1;
+        for(int i = 0; i < 10000; i++); // Add increasing duty cycle
+        IR = (ADC1BUF11 / 4096.);
+    }
+    _LATB7 = 1;
 }
 
 // SETUP FUNCTIONS
@@ -461,26 +459,23 @@ void clearRegisters(){
 }
 void timerSetup(){
     T1CONbits.TCS = 0; // Select internal clock (Osc/2)
-
-    T1CONbits.TCKPS = 0b11; // Prescale value 1:256 ~ 4s with no Postscale
-    timerPrescaler = 256; // Make this match above
+    T1CONbits.TCKPS = 0b11; // Prescale value 1:256
+    timerPrescaler = 256; // Keep this for Timer1 timing calculations
     PR1 = timerCountsPerSecond(4);
+    T1CONbits.TON = 1; // Turn on Timer1
 
-    T1CONbits.TON = 1; // Turn on timer 1
-
+    T2CON = 0;
     T2CONbits.TCS = 0; // Select internal clock (Osc/2)
+    T2CONbits.TCKPS = 0b01; // Prescale value 1:8
+    PR2 = 10000;
+    TMR2 = 0;
+    T2CONbits.TON = 1; // Turn on Timer2
 
-    T2CONbits.TCKPS = 0b11; // Prescale value 1:256 ~ 4s with no Postscale
-    PR2 = timerCountsPerSecond(4);
-
-    T3CONbits.TON = 1; // Turn on timer 1
-
+    T3CONbits.TON = 1; // Turn on Timer3
     T3CONbits.TCS = 0; // Select internal clock (Osc/2)
-
-    T3CONbits.TCKPS = 0b11; // Prescale value 1:256 ~ 4s with no Postscale
+    T3CONbits.TCKPS = 0b11; // Prescale value 1:256
     PR3 = timerCountsPerSecond(4);
-
-    T3CONbits.TON = 1; // Turn on timer 1
+    T3CONbits.TON = 1; // Turn on Timer3
 }
 void pwmSetup(){
     // CHANGE OC1 TO USE DIFFERENT CLOCK SOURCE FOR 50 HZ
@@ -577,8 +572,8 @@ int main(){
 
     oscSetup();
     clearRegisters();
-    pwmSetup();
     timerSetup();
+    pwmSetup();
     interruptSetup();
     pinSetup();
     configADC();
