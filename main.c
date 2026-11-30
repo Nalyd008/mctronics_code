@@ -56,9 +56,9 @@ void _ISR _T2Interrupt(void){
     _T2IF = 0;
     timer2Done = 1;
 }
-void_attribute_((interrupt, no_auto_psv)) _INT2Interrupt(void){
+void_attribute_((interrupt, no_auto_psv)) _INT0Interrupt(void){
     _INTOIF = 0;
-    //do something here
+    PingPongPickUp();
 }
 
 
@@ -311,7 +311,7 @@ void PingPongPickUp(){
     stopForSeconds(2);
     driveForSeconds(countsPerDegreesPerSecond(720),.5,FORWARD);    
     turnForDegrees(540, 90, RIGHT);
-    currentState = FOLLOW_LINE; 
+    _INT0IE = 0;
 }
 // END NEW STUFF
 
@@ -368,6 +368,10 @@ void interruptSetup(){
     _T1IP = 4;
     _T1IF = 0;
     _T1IE = 1;
+    _INT0IP = 3;
+    _INT0IE = 1;
+    _INT0IF = 0;
+    _INT0EP = 1;
 }
 void configADC(void)
 {
@@ -424,6 +428,7 @@ void pinSetup(){
     _ANSB13 = 1;
     _ANSB15 = 1;
     _ANSA0 = 0;
+
 }
 int main(){
     unsigned char notFinished = TRUE;    
@@ -445,10 +450,6 @@ int main(){
                 if(1 == 1){
                     checkForBox();
                 }
-//                if(_RB12 == 1) //make sure this is pin 15
-//                {
-//                currentState = PingPongPickUp;
-//                }
                 break;
             case (NAVIGATE_CANYON):
                 _LATA0 = 0;
