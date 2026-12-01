@@ -41,8 +41,8 @@
 #define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE 1.1
 #define THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE 1.1
 #define THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE 1.1
-#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE 1.32
-#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE 1.32
+#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE 0.7
+#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE 0.7
 
     // Trigger for ball drop off
 #define THRESHOLD_CHECK_BOX_LEFT_QRD_VOLTAGE 2.64
@@ -55,22 +55,24 @@
 #define THRESHOLD_BALL_COLOR_QRD_VOLTAGE 2
 
     // Line Follow
-#define LINE_FOLLOW_BASE_SPEED 1000
-#define KP_SPEED_UP_ONE_LIGHT_OFF 0
-#define KP_SPEED_DOWN_ONE_LIGHT_OFF .3
-#define KP_SPEED_UP_ONE_LIGHT_OFF 0
-#define KP_SPEED_DOWN_ONE_LIGHT_OFF .3
-#define KP_SPEED_UP_TWO_LIGHT_OFF .5
-#define KP_SPEED_DOWN_TWO_LIGHT_OFF .5
+#define LINE_FOLLOW_BASE_SPEED 600 // WE TWEAKED THESE FOR LINE FOLLOWING
+#define KP_SPEED_UP_ONE_LIGHT_OFF 200
+#define KP_SPEED_UP_ONE_LIGHT_OFF 200
+
+#define KP_SPEED_DOWN_ONE_LIGHT_OFF 500
+#define KP_SPEED_UP_ONE_LIGHT_OFF 500
+
+#define KP_SPEED_UP_TWO_LIGHT_OFF 500
+#define KP_SPEED_DOWN_TWO_LIGHT_OFF 500
 
     // Canyon Navigation
 #define CANYON_BASE_SPEED 700
-#define KP_CANYON 200
+#define KP_CANYON 360
 
     // Check for Line (exit canyon)
-#define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 1.1
-#define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 1.1
-#define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 1.1
+#define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.3
+#define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 0.3
+#define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 0.3
 
     // Satellite Alignment
 #define THRESHOLD_SATELLITE_LEFT_SHARP_VOLTAGE .4 // greater than
@@ -137,6 +139,12 @@ void _ISR _T1Interrupt(void){
 void _ISR _T2Interrupt(void){
     _T2IF = 0;
     timer2Done = 1;
+}
+
+void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void){
+    //_INTOIF = 0;
+    _INT0IE = 0;
+    PingPongPickUp();
 }
 
 
@@ -340,7 +348,7 @@ void depositBall() {
 void navigateCanyon(){
     double rightSenseVoltage = convertAnalogToVoltage(RIGHT_SHARP_ANALOG); // adjust these values for differences in robots
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
-    double error = leftSenseVoltage - rightSenseVoltage;
+    double error = (leftSenseVoltage - rightSenseVoltage);
 
     int leftSpeed = CANYON_BASE_SPEED - (error * KP_CANYON);
     int rightSpeed = CANYON_BASE_SPEED + (error * KP_CANYON);
@@ -351,8 +359,8 @@ void navigateCanyon(){
     if(leftSpeed < 120){
         leftSpeed = 120;
     }
-    setMotorSpeed(leftSpeed,FORWARD,LEFT);
-    setMotorSpeed(rightSpeed,FORWARD,RIGHT);
+    setMotorSpeed(rightSpeed,FORWARD,LEFT);
+    setMotorSpeed(leftSpeed,FORWARD,RIGHT);
 }
 void lineFollow(){
     double leftLight = convertAnalogToVoltage(LEFT_QRD_ANALOG);
@@ -363,8 +371,16 @@ void lineFollow(){
     unsigned char rightDir = FORWARD;
 
     // light goes high on black, low on white
-    int leftSpeed = LINE_FOLLOW_BASE_SPEED * (1 + (leftLight * KP_SPEED_UP_ONE_LIGHT_OFF) - (rightLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((rightLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + (leftLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
-    int rightSpeed = LINE_FOLLOW_BASE_SPEED * (1 + (rightLight * KP_SPEED_UP_ONE_LIGHT_OFF) - (leftLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((leftLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + (rightLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
+    int leftSpeed = LINE_FOLLOW_BASE_SPEED - 
+    (rightLight * KP_SPEED_UP_ONE_LIGHT_OFF) - 
+    ((rightLight * middleLight) * KP_SPEED_UP_ONE_LIGHT_OFF) + 
+    (leftLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF);
+
+    int rightSpeed = LINE_FOLLOW_BASE_SPEED - 
+    (leftLight * KP_SPEED_UP_ONE_LIGHT_OFF) - 
+    ((leftLight * middleLight) * KP_SPEED_UP_ONE_LIGHT_OFF) + 
+    (rightLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF);
+
     if(leftSpeed < 0){
         leftSpeed = abs(leftSpeed);
         leftDir = BACKWARD;
@@ -389,9 +405,17 @@ void checkForLine(){
     double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
     double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
    
-    if(leftLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE|| middleLight < THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE || rightLight < THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE){ // adjust value?
-        currentState = FOLLOW_LINE;
-    }
+    if(leftLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE ||
+        middleLight < THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE ||
+        rightLight < THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE){
+            int stopTMR = timerCountsPerSecond(0.2);
+            setMotorSpeed(0,FORWARD,LEFT);
+            setMotorSpeed(0,FORWARD,RIGHT);
+            TMR1 = 0;
+            while (stopTMR > TMR1) {
+            }
+            currentState = FOLLOW_LINE;
+        } // value good now
 }
 void checkForBall(){
     double ballIR = convertAnalogToVoltage(BALL_IR_ANALOG);
@@ -406,7 +430,11 @@ void checkForCanyon(){
     double rightSenseVoltage = convertAnalogToVoltage(RIGHT_SHARP_ANALOG);
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
 
-    if(leftLight > THRESHOLD_CANYON_LEFT_QRD_VOLTAGE && middleLight > THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE && rightLight > THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE && rightSenseVoltage > THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE && leftSenseVoltage > THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE){ // adjust value?
+    if(leftLight > THRESHOLD_CANYON_LEFT_QRD_VOLTAGE &&
+        middleLight > THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE && 
+        rightLight > THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE && 
+        rightSenseVoltage > THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE && 
+        leftSenseVoltage > THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE){ // adjust value?
         currentState = NAVIGATE_CANYON;
     }
 }
@@ -442,6 +470,16 @@ void adjustSatellite(){
         IR = (ADC1BUF11 / 4096.);
     }
     _LATB7 = 1;
+}
+
+void PingPongPickUp(){
+    setMotorSpeed(0, FORWARD, LEFT);
+    setMotorSpeed(0, FORWARD, RIGHT);
+    turnForDegrees(540, 90, LEFT);
+    driveForSeconds(countsPerDegreesPerSecond(720),.5,BACKWARD);    
+    stopForSeconds(2);
+    driveForSeconds(countsPerDegreesPerSecond(720),.5,FORWARD);    
+    turnForDegrees(540, 90, RIGHT);
 }
 
 // SETUP FUNCTIONS
@@ -506,6 +544,11 @@ void interruptSetup(){
     _T1IP = 4;
     _T1IF = 0;
     _T1IE = 1;
+    _INT0IP = 3;
+    _INT0IE = 1;
+    _INT0IF = 0;
+    _INT0EP = 1;
+
 }
 void configADC(void)
 {
@@ -591,13 +634,12 @@ int main(){
             case (FOLLOW_LINE):
                 lineFollow();
                 checkForCanyon();
-                // if(hasBall){
-                //     checkForBox();
-                // }
-                // else{
-                //     checkForBall();
-                // }
-                
+                if(hasBall){
+                    checkForBox();
+                }
+                else{
+                    checkForBall();
+                }
                 break;
             case (NAVIGATE_CANYON):
                 navigateCanyon();
