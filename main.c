@@ -58,6 +58,7 @@ void _ISR _T2Interrupt(void){
 }
 void_attribute_((interrupt, no_auto_psv)) _INT0Interrupt(void){
     _INTOIF = 0;
+    _INT0IE = 0;
     PingPongPickUp();
 }
 
@@ -311,7 +312,6 @@ void PingPongPickUp(){
     stopForSeconds(2);
     driveForSeconds(countsPerDegreesPerSecond(720),.5,FORWARD);    
     turnForDegrees(540, 90, RIGHT);
-    _INT0IE = 0;
 }
 // END NEW STUFF
 
