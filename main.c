@@ -360,8 +360,8 @@ void lineFollow(){
     double rightLight = (ADC1BUF14 / 4096.);
 
     // light goes high on black, low on white
-    int leftSpeed = 600 - (rightLight * 600) - ((rightLight * middleLight) * 100) + (leftLight * middleLight * 1500);
-    int rightSpeed = 600 - (leftLight * 600) - ((leftLight * middleLight) * 100) + (rightLight * middleLight * 1500);
+    int leftSpeed = 10 - (rightLight * 1) - ((rightLight * middleLight) * 1) + (leftLight * middleLight * 1);
+    int rightSpeed = 10 - (leftLight * 1) - ((leftLight * middleLight) * 1) + (rightLight * middleLight * 1);
     if(leftSpeed < 0){
         leftSpeed = 0;
     }
