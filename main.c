@@ -65,7 +65,7 @@
 
     // Canyon Navigation
 #define CANYON_BASE_SPEED 700
-#define KP_CANYON 1
+#define KP_CANYON 200
 
     // Check for Line (exit canyon)
 #define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 1.1
@@ -342,8 +342,8 @@ void navigateCanyon(){
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
     double error = leftSenseVoltage - rightSenseVoltage;
 
-    int leftSpeed = 700 - (error * KP_CANYON);
-    int rightSpeed = 700 + (error * KP_CANYON);
+    int leftSpeed = CANYON_BASE_SPEED - (error * KP_CANYON);
+    int rightSpeed = CANYON_BASE_SPEED + (error * KP_CANYON);
     
     if (rightSpeed < 120){
         rightSpeed = 120;
@@ -374,10 +374,10 @@ void lineFollow(){
         rightDir = BACKWARD;
     }
 
-    if(rightSpeed < 100){
+    if(rightSpeed < 150){
         rightSpeed = 0;
     }
-    if(leftSpeed < 100){
+    if(leftSpeed < 150){
         leftSpeed = 0;
     }
     
@@ -591,12 +591,12 @@ int main(){
             case (FOLLOW_LINE):
                 lineFollow();
                 checkForCanyon();
-                if(hasBall){
-                    checkForBox();
-                }
-                else{
-                    checkForBall();
-                }
+                // if(hasBall){
+                //     checkForBox();
+                // }
+                // else{
+                //     checkForBall();
+                // }
                 
                 break;
             case (NAVIGATE_CANYON):
