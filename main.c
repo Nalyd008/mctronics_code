@@ -57,7 +57,7 @@ void _ISR _T2Interrupt(void){
     timer2Done = 1;
 }
 void_attribute_((interrupt, no_auto_psv)) _INT0Interrupt(void){
-    _INTOIF = 0;
+    _INT0IF = 0;
     _INT0IE = 0;
     PingPongPickUp();
 }
