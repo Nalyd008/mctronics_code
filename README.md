@@ -8,7 +8,7 @@ USING PIC24F16KA301 WITH THIS PIN CONFIGURATION
 
 Pin out:
 - PIN 1 - 
-- PIN 2 - Line following QRD 4 (AN0)
+- PIN 2 -  IR photodiode ball (AN0)
 - PIN 3 - Ball color detection QRD (AN1)
 - PIN 4 - PWM out for drive left (OC2)
 - PIN 5 - PWM out for drive right (OC3)
@@ -21,7 +21,7 @@ Pin out:
 - PIN 12 - 
 - PIN 13 - Solenoid triggering for ball dispenser (RB9)
 - PIN 14 - PWM out Satelite Servo (OC1)
-- PIN 15 - IR photodiode ball (AN12)
+- PIN 15 - Line following QRD 4 (AN12)
 - PIN 16 - IR photodiode satellite (AN11)
 - PIN 17 - Left sharp sensor for canyon (AN10)
 - PIN 18 - Right sharp sensor for canyon (AN9)
