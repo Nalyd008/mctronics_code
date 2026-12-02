@@ -56,14 +56,12 @@
 
     // Line Follow
 #define LINE_FOLLOW_BASE_SPEED 600 // WE TWEAKED THESE FOR LINE FOLLOWING
-#define KP_SPEED_UP_ONE_LIGHT_OFF 200
-#define KP_SPEED_UP_ONE_LIGHT_OFF 200
 
-#define KP_SPEED_DOWN_ONE_LIGHT_OFF 500
-#define KP_SPEED_UP_ONE_LIGHT_OFF 500
+#define KP_SPEED_DOWN_ONE_LIGHT_OFF .3
+#define KP_SPEED_UP_ONE_LIGHT_OFF .3
 
-#define KP_SPEED_UP_TWO_LIGHT_OFF 500
-#define KP_SPEED_DOWN_TWO_LIGHT_OFF 500
+#define KP_SPEED_UP_TWO_LIGHT_OFF .9
+#define KP_SPEED_DOWN_TWO_LIGHT_OFF .7
 
     // Canyon Navigation
 #define CANYON_BASE_SPEED 700
@@ -87,7 +85,7 @@ unsigned char timer2Done = 0;
 unsigned long oscFreq;
 int oscDiv;
 int timerPrescaler;
-int microSteps = 4;
+int microSteps = 8;
 int FULL_STEPS_PER_REVOLUTION = 200;
 unsigned int ball = 1;
 
@@ -141,16 +139,19 @@ void _ISR _T2Interrupt(void){
     timer2Done = 1;
 }
 
-void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void){
-    //_INTOIF = 0;
-    _INT0IE = 0;
-    PingPongPickUp();
-}
+// void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void){
+//     //_INTOIF = 0;wq 7
+//     _INT0IE = 0;
+//     PingPongPickUp();
+// }
 
 
 // HELPER FUNCTIONS
 double convertAnalogToVoltage(double analogInput){
     return (analogInput / 4096.) * 3.3;
+}
+double convertAnalogToDecimal(double analogInput){
+    return (analogInput / 4096.);
 }
 int countsPerRevolutionPerSecond(double revolutionsPerSecond){
     int clockCounts = (oscFreq / oscDiv) / (FULL_STEPS_PER_REVOLUTION * microSteps * revolutionsPerSecond);
@@ -211,7 +212,7 @@ void setMotorSpeed(double speedInDegreesPerSecond, unsigned char direction, unsi
         // currentRightSpeed += delta;
 
         // int speed = abs(currentRightSpeed);
-        _LATB7 = direction;
+        _LATA4 = direction;
         OC3RS = speed;
         OC3R = (speed + 1) * dutyCycle;
         
@@ -223,7 +224,7 @@ void setMotorSpeed(double speedInDegreesPerSecond, unsigned char direction, unsi
         // long double delta = error / kp;
         // currentLeftSpeed += delta;
         // int speed = abs(currentLeftSpeed);
-        _LATB8 = direction;
+        _LATB4 = direction;
         OC2RS = speed;
         OC2R = (speed+1) * dutyCycle;
         
@@ -363,40 +364,28 @@ void navigateCanyon(){
     setMotorSpeed(leftSpeed,FORWARD,RIGHT);
 }
 void lineFollow(){
-    double leftLight = convertAnalogToVoltage(LEFT_QRD_ANALOG);
-    double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
-    double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
+    double leftLight = convertAnalogToDecimal(LEFT_QRD_ANALOG);
+    double middleLight = convertAnalogToDecimal(MIDDLE_QRD_ANALOG);
+    double rightLight = convertAnalogToDecimal(RIGHT_QRD_ANALOG);
 
     unsigned char leftDir = FORWARD;
     unsigned char rightDir = FORWARD;
 
     // light goes high on black, low on white
-    int leftSpeed = LINE_FOLLOW_BASE_SPEED - 
-    (rightLight * KP_SPEED_UP_ONE_LIGHT_OFF) - 
-    ((rightLight * middleLight) * KP_SPEED_UP_ONE_LIGHT_OFF) + 
-    (leftLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF);
+    int leftSpeed =  LINE_FOLLOW_BASE_SPEED * (1 + (leftLight * KP_SPEED_UP_ONE_LIGHT_OFF) - (rightLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((rightLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + (leftLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
+    int rightSpeed = LINE_FOLLOW_BASE_SPEED * (1 + (rightLight * KP_SPEED_UP_ONE_LIGHT_OFF) - (leftLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((leftLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + (rightLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
 
-    int rightSpeed = LINE_FOLLOW_BASE_SPEED - 
-    (leftLight * KP_SPEED_UP_ONE_LIGHT_OFF) - 
-    ((leftLight * middleLight) * KP_SPEED_UP_ONE_LIGHT_OFF) + 
-    (rightLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF);
 
-    if(leftSpeed < 0){
-        leftSpeed = abs(leftSpeed);
-        leftDir = BACKWARD;
-    }
-    if(rightSpeed < 0){
-        rightSpeed = abs(rightSpeed);
-        rightDir = BACKWARD;
-    }
+    // if(leftSpeed < 0){
+    //     leftSpeed = abs(leftSpeed);
+    //     leftDir = BACKWARD;
+    // }
+    // if(rightSpeed < 0){
+    //     rightSpeed = abs(rightSpeed);
+    //     rightDir = BACKWARD;
+    // }
 
-    if(rightSpeed < 150){
-        rightSpeed = 0;
-    }
-    if(leftSpeed < 150){
-        leftSpeed = 0;
-    }
-    
+
     setMotorSpeed(leftSpeed,leftDir,LEFT);
     setMotorSpeed(rightSpeed,rightDir,RIGHT);
 }
@@ -633,13 +622,13 @@ int main(){
         switch(currentState){
             case (FOLLOW_LINE):
                 lineFollow();
-                checkForCanyon();
-                if(hasBall){
-                    checkForBox();
-                }
-                else{
-                    checkForBall();
-                }
+                // checkForCanyon();
+                // if(hasBall){
+                //     checkForBox();
+                // }
+                // else{
+                //     checkForBall();
+                // }
                 break;
             case (NAVIGATE_CANYON):
                 navigateCanyon();
