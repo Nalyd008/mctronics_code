@@ -309,11 +309,11 @@ void checkForBox(){
 void PingPongPickUp(){
     setMotorSpeed(0, FORWARD, LEFT);
     setMotorSpeed(0, FORWARD, RIGHT);
-    turnForDegrees(540, 90, LEFT);
-    driveForSeconds(countsPerDegreesPerSecond(720),.5,BACKWARD);    
+    turnForDegrees(540, 80, LEFT);
+    driveForSeconds(countsPerDegreesPerSecond(180),2,BACKWARD);    
     stopForSeconds(2);
-    driveForSeconds(countsPerDegreesPerSecond(720),.5,FORWARD);    
-    turnForDegrees(540, 90, RIGHT);
+    driveForSeconds(countsPerDegreesPerSecond(180),2,FORWARD);    
+    turnForDegrees(540, 80, RIGHT);
 }
 //ADD THIS
 
