@@ -56,12 +56,14 @@ void _ISR _T2Interrupt(void){
     _T2IF = 0;
     timer2Done = 1;
 }
+
+//ADD THIS
 void_attribute_((interrupt, no_auto_psv)) _INT0Interrupt(void){
     _INT0IF = 0;
     _INT0IE = 0;
     PingPongPickUp();
 }
-
+//ADD THIS
 
 // HELPER FUNCTIONS
 int countsPerRevolutionPerSecond(double revolutionsPerSecond){
@@ -302,7 +304,7 @@ void checkForBox(){
     
 }
 
-// NEW STUFF FOR PING PONG PICK UP
+//ADD THIS
 
 void PingPongPickUp(){
     setMotorSpeed(0, FORWARD, LEFT);
@@ -313,7 +315,7 @@ void PingPongPickUp(){
     driveForSeconds(countsPerDegreesPerSecond(720),.5,FORWARD);    
     turnForDegrees(540, 90, RIGHT);
 }
-// END NEW STUFF
+//ADD THIS
 
 // SETUP FUNCTIONS
 void oscSetup(){
@@ -368,10 +370,14 @@ void interruptSetup(){
     _T1IP = 4;
     _T1IF = 0;
     _T1IE = 1;
+
+//ADD THIS
     _INT0IP = 3;
     _INT0IE = 1;
     _INT0IF = 0;
     _INT0EP = 1;
+//ADD THIS
+
 }
 void configADC(void)
 {
