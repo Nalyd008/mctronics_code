@@ -79,6 +79,7 @@
 #define THRESHOLD_SATELLITE_IR_VOLTAGE .5 // greater than
 #define THRESHOLD_END_QRD_VOLTAGE 0.3 //less than
 
+unsigned int tasksDone = 0;
 
 unsigned char timer1Done = 0;
 unsigned char timer2Done = 0;
@@ -139,6 +140,7 @@ void _ISR _T2Interrupt(void){
     _T2IF = 0;
     timer2Done = 1;
 }
+
 
 // void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void){
 //     //_INTOIF = 0;wq 7
@@ -342,7 +344,7 @@ void depositBall() {
         turnForDegrees(540,140,LEFT);
         stopForSeconds(2);
     }
-    
+    tasksDone+=1;
     ball = 0;
     
     
@@ -403,6 +405,7 @@ void checkForLine(){
             TMR1 = 0;
             while (stopTMR > TMR1) {
             }
+            tasksDone+=1;
             currentState = FOLLOW_LINE;
         } // value good now
 }
@@ -616,7 +619,7 @@ void pinSetup(){
     _ANSB12 = 1; //AN12
 }
 int main(){
-    unsigned char notFinished = TRUE;    
+    unsigned char notFinished = TRUE;
     currentState = FOLLOW_LINE;
 
     oscSetup();
@@ -632,14 +635,16 @@ int main(){
         switch(currentState){
             case (FOLLOW_LINE):
                 lineFollow();
-                // checkForCanyon();
-                // if(hasBall){
-                //     checkForBox();
-                // }
-                // else{
-                //     checkForBall();
-                // }
-                checkForEnd();
+                checkForCanyon();
+                if(hasBall){
+                     checkForBox();
+                 }
+                 else{
+                     checkForBall();
+                 }
+                if(tasksDone == 2){
+                    checkForEnd();
+                }
                 break;
             case (NAVIGATE_CANYON):
                 navigateCanyon();
