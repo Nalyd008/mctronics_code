@@ -41,8 +41,8 @@
 #define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE 1.1
 #define THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE 1.1
 #define THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE 1.1
-#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE 0.7
-#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE 0.7
+#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE 0.5
+#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE 0.5
 
     // Trigger for ball drop off
 #define THRESHOLD_CHECK_BOX_LEFT_QRD_VOLTAGE 2.64
@@ -57,20 +57,22 @@
     // Line Follow
 #define LINE_FOLLOW_BASE_SPEED 600 // WE TWEAKED THESE FOR LINE FOLLOWING
 
-#define KP_SPEED_DOWN_ONE_LIGHT_OFF .3
-#define KP_SPEED_UP_ONE_LIGHT_OFF .3
+#define KP_SPEED_DOWN_ONE_LIGHT_OFF .92
+#define KP_SPEED_UP_ONE_LIGHT_OFF .92
 
-#define KP_SPEED_UP_TWO_LIGHT_OFF .9
-#define KP_SPEED_DOWN_TWO_LIGHT_OFF .7
+#define KP_SPEED_UP_TWO_LIGHT_OFF .565
+#define KP_SPEED_DOWN_TWO_LIGHT_OFF .565
 
-    // Canyon Navigation
-#define CANYON_BASE_SPEED 700
-#define KP_CANYON 360
+    // Canyon Navigation 
+#define CANYON_BASE_SPEED 850
+#define KP_CANYON 234
+
 
     // Check for Line (exit canyon)
-#define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.3
-#define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 0.3
-#define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 0.3
+#define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.35
+#define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 0.35
+#define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 0.35
+#define TIME_STOP_WHEN_LOSE_LINE_SECONDS 0.5
 
     // Satellite Alignment
 #define THRESHOLD_SATELLITE_LEFT_SHARP_VOLTAGE .4 // greater than
@@ -363,8 +365,12 @@ void navigateCanyon(){
     if(leftSpeed < 120){
         leftSpeed = 120;
     }
-    setMotorSpeed(rightSpeed,FORWARD,LEFT);
-    setMotorSpeed(leftSpeed,FORWARD,RIGHT);
+    if(rightSenseVoltage < .2 && leftSenseVoltage < .2){
+        rightSpeed = 100;
+        leftSpeed = 100;
+    }
+    setMotorSpeed(leftSpeed,FORWARD,LEFT);
+    setMotorSpeed(rightSpeed,FORWARD,RIGHT);
 }
 void lineFollow(){
     double leftLight = convertAnalogToDecimal(LEFT_QRD_ANALOG);
@@ -396,10 +402,11 @@ void checkForLine(){
     double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
     double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
    
-    if(leftLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE ||
-        middleLight < THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE ||
-        rightLight < THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE){
-            int stopTMR = timerCountsPerSecond(0.2);
+    // if(leftLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE ||
+    //     middleLight < THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE ||
+    //     rightLight < THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE){
+    if(middleLight < THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE){
+            int stopTMR = timerCountsPerSecond(TIME_STOP_WHEN_LOSE_LINE_SECONDS);
             setMotorSpeed(0,FORWARD,LEFT);
             setMotorSpeed(0,FORWARD,RIGHT);
             TMR1 = 0;
@@ -442,7 +449,8 @@ void checkForBox(){
 }
 void checkForEnd(){
     double qrd4 = convertAnalogToVoltage(END_QRD_ANALOG);
-    if( qrd4 < THRESHOLD_END_QRD_VOLTAGE){
+    double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
+    if( qrd4 < THRESHOLD_END_QRD_VOLTAGE && middleLight < THRESHOLD_END_QRD_VOLTAGE){
         adjustSatellite();
     }
 }
