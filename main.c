@@ -38,11 +38,11 @@
 #define THRESHOLD_BALL_VOLTAGE 2.5
 
     // Trigger for canyon
-#define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE .5
-#define THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE .5
-#define THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE .5
-#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE .1
-#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE .1
+#define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE 2
+#define THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE 2
+#define THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE 2
+#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE .4
+#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE .4
 
     // Trigger for ball drop off
 #define THRESHOLD_CHECK_BOX_LEFT_QRD_VOLTAGE 2.64
@@ -65,11 +65,11 @@
 
     // Canyon Navigation 
 #define CANYON_BASE_SPEED 700
-#define KP_CANYON .40
+#define KP_CANYON .4
 
 
     // Check for Line (exit canyon)
-#define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.25
+#define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.5
 // #define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 0.35
 // #define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 0.35
 // #define TIME_STOP_WHEN_LOSE_LINE_SECONDS 0.5
@@ -358,7 +358,8 @@ void navigateCanyon(){
     
     double rightSenseVoltage = convertAnalogToVoltage(RIGHT_SHARP_ANALOG); // adjust these values for differences in robots
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
-    
+    rightSenseVoltage = rightSenseVoltage * rightSenseVoltage;
+    leftSenseVoltage = leftSenseVoltage * leftSenseVoltage;
     double error = (leftSenseVoltage - rightSenseVoltage);
     if(rightSenseVoltage > .3 || leftSenseVoltage > .3 ){
         lastSideSeen = rightSenseVoltage > leftSenseVoltage ? 0 : 1;
@@ -406,10 +407,8 @@ void checkForLine(){
     double leftLight = convertAnalogToVoltage(LEFT_QRD_ANALOG);
     double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
     double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
-    leftLight = leftLight * leftLight;
-    rightLight = rightLight * rightLight;
    
-    if(leftLight * middleLight * rightLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE ){
+    if( middleLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE ){
     // if(middleLight < THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE){
             // int stopTMR = timerCountsPerSecond(TIME_STOP_WHEN_LOSE_LINE_SECONDS);
             // setMotorSpeed(0,FORWARD,LEFT);
@@ -419,8 +418,8 @@ void checkForLine(){
             // }
             // tasksDone+=1;
             currentState = FOLLOW_LINE;
-            stopForSeconds(.5);
-            turnForSeconds(300,1,lastSideSeen);
+            stopForSeconds(3);
+            // turnForSeconds(300,1,lastSideSeen);
         } // value good now
 }
 void checkForBall(){
