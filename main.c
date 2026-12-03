@@ -141,12 +141,12 @@ void _ISR _T2Interrupt(void){
     timer2Done = 1;
 }
 
+void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void) {
+    _INT0IF = 0;
+    _INT0IE = 0;
+    PingPongPickUp();
+}
 
-// void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void){
-//     //_INTOIF = 0;wq 7
-//     _INT0IE = 0;
-//     PingPongPickUp();
-// }
 
 
 // HELPER FUNCTIONS
@@ -446,8 +446,17 @@ void checkForEnd(){
         adjustSatellite();
     }
 }
-//tell it to go back to line follow
-//code to read the ping pong ball here
+
+void PingPongPickUp(){
+    setMotorSpeed(0, FORWARD, LEFT);
+    setMotorSpeed(0, FORWARD, RIGHT);
+    turnForDegrees(540, 80, LEFT);
+    driveForSeconds(countsPerDegreesPerSecond(180),2,BACKWARD);    
+    stopForSeconds(2);
+    driveForSeconds(countsPerDegreesPerSecond(180),2,FORWARD);    
+    turnForDegrees(540, 80, RIGHT);
+}
+
 void adjustSatellite(){
     driveForSeconds(200,0.3,FORWARD);
     turnForDegrees(300,80,LEFT);
@@ -471,17 +480,6 @@ void adjustSatellite(){
     }
     OC1R = OC1R + 86;
     _LATB8 = 1; // SWITCH B7 to B8
-}
-
-void PingPongPickUp(){
-    setMotorSpeed(0, FORWARD, LEFT);
-    setMotorSpeed(0, FORWARD, RIGHT);
-    turnForDegrees(540, 90, LEFT);
-    driveForSeconds(countsPerDegreesPerSecond(720),.5,BACKWARD);    
-    stopForSeconds(2);
-    driveForSeconds(countsPerDegreesPerSecond(720),.5,FORWARD);    
-    turnForDegrees(540, 90, RIGHT);
-}
 
 // SETUP FUNCTIONS
 void oscSetup(){
