@@ -18,7 +18,7 @@ Pin out:
 - PIN 9 - Motor directionality Left (RB4)
 - PIN 10 - Motor directionality Right (RA4)
 - PIN 11 - IR photodiode ball (AN0)
-- PIN 12 - 
+- PIN 12 - Power for Laser (B8)
 - PIN 13 - Solenoid triggering for ball dispenser (RB9)
 - PIN 14 - PWM out Satelite Servo (OC1)
 - PIN 15 - Line following QRD 4 (AN12)

@@ -16,8 +16,8 @@
 #define FALSE 0
 #define FORWARD 0
 #define BACKWARD 1
-#define LEFT 0
-#define RIGHT 1
+#define LEFT 1
+#define RIGHT 0
 
 // IF YOU CHANGE THESE VALUES MAKE SURE YOU CHANGE THE VALUES FOR AD1CSSL AND IN pinSetup()
 #define LEFT_SHARP_ANALOG ADC1BUF10
@@ -212,7 +212,7 @@ void setMotorSpeed(double speedInDegreesPerSecond, unsigned char direction, unsi
         // currentRightSpeed += delta;
 
         // int speed = abs(currentRightSpeed);
-        _LATA4 = direction;
+        _LATA4 = direction^1;
         OC3RS = speed;
         OC3R = (speed + 1) * dutyCycle;
         
@@ -224,7 +224,7 @@ void setMotorSpeed(double speedInDegreesPerSecond, unsigned char direction, unsi
         // long double delta = error / kp;
         // currentLeftSpeed += delta;
         // int speed = abs(currentLeftSpeed);
-        _LATB4 = direction;
+        _LATB4 = direction^1;
         OC2RS = speed;
         OC2R = (speed+1) * dutyCycle;
         
@@ -375,7 +375,6 @@ void lineFollow(){
     int leftSpeed =  LINE_FOLLOW_BASE_SPEED * (1 + (leftLight * KP_SPEED_UP_ONE_LIGHT_OFF) - (rightLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((rightLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + (leftLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
     int rightSpeed = LINE_FOLLOW_BASE_SPEED * (1 + (rightLight * KP_SPEED_UP_ONE_LIGHT_OFF) - (leftLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((leftLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + (rightLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
 
-
     // if(leftSpeed < 0){
     //     leftSpeed = abs(leftSpeed);
     //     leftDir = BACKWARD;
@@ -458,7 +457,7 @@ void adjustSatellite(){
         for(int i = 0; i < 10000; i++); // Add increasing duty cycle
         IR = (ADC1BUF11 / 4096.);
     }
-    _LATB7 = 1;
+    _LATB8 = 1; // SWITCH B7 to B8
 }
 
 void PingPongPickUp(){
