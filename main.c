@@ -616,6 +616,9 @@ int main(){
     pinSetup();
     configADC();
     configInterrupt();
+    // get out of the lander (could switch to line follow until the 4th QRD is triggered but we thought this was better
+    driveForSeconds(countsPerDegreesPerSecond(720), 2, FORWARD);
+    turnForDegrees(540, 90, LEFT);
 
     while(notFinished){        
         switch(currentState){
