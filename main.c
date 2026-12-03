@@ -32,8 +32,8 @@
 
 #define BALL_QRD_ANALOG ADC1BUF1
 #define SATELITE_IR_ANALOG ADC1BUF11
-#define BALL_IR_ANALOG ADC1BUF12
-
+#define BALL_IR_ANALOG ADC1BUF0
+#define END_QRD_ANALOG ADC1BUF12
 //Threshold values REMEMBER BLACK = HIGH ON QRDs
 #define THRESHOLD_BALL_VOLTAGE 2.5
 
@@ -76,7 +76,8 @@
 #define THRESHOLD_SATELLITE_LEFT_SHARP_VOLTAGE .4 // greater than
 #define THRESHOLD_SATELLITE_RIGHT_SHARP_VOLTAGE .4 // greater than
 #define SATELLITE_SERVO_STARTING_DUTY_CYCLE .1 // varies from .1 to .2 for max and min of servo
-#define THRESHOLD_SATELLITE_IR_VOLTAGE .4 // less than
+#define THRESHOLD_SATELLITE_IR_VOLTAGE .5 // greater than
+#define THRESHOLD_END_QRD_VOLTAGE 0.3 //less than
 
 
 unsigned char timer1Done = 0;
@@ -436,19 +437,27 @@ void checkForBox(){
         depositBall();
     }
 }
+void checkForEnd(){
+    double qrd4 = convertAnalogToVoltage(END_QRD_ANALOG);
+    if( qrd4 < THRESHOLD_END_QRD_VOLTAGE){
+        adjustSatellite();
+    }
+}
 //tell it to go back to line follow
 //code to read the ping pong ball here
 void adjustSatellite(){
-
-    turnForDegrees(540,120,LEFT);
-    TMR1 = 0;
-    PR1 = timerCountsPerSecond(1.25);
-    timer1Done = 0;
-
-    while(!timer1Done){
-        lineFollow();
-    }
+    driveForSeconds(200,0.3,FORWARD);
+    turnForDegrees(300,80,LEFT);
+//    TMR1 = 0;
+//    PR1 = timerCountsPerSecond(0.5);
+//    timer1Done = 0;
+//
+//    while(!timer1Done){
+//        lineFollow();
+//    }
+    driveForSeconds(400,1.5,FORWARD);
     currentState = STOPPED;
+
     OC1R = 250;       // TS tart servo with zero pulse width
     OC1RS = 10000;    // Servo PWM period: about 20 ms
     double IR = (ADC1BUF11 / 4096.);
@@ -457,6 +466,7 @@ void adjustSatellite(){
         for(int i = 0; i < 10000; i++); // Add increasing duty cycle
         IR = (ADC1BUF11 / 4096.);
     }
+    OC1R = OC1R + 86;
     _LATB8 = 1; // SWITCH B7 to B8
 }
 
@@ -560,7 +570,7 @@ void configADC(void)
                   // AD1CHS register) -- Selecting '0' here
                   // probably makes writing to the AD1CSSL
                   // register unnecessary.
-    _SMPI = 7;    // AD1CON2<6:2> -- Each conversion sent to 
+    _SMPI = 8;    // AD1CON2<6:2> -- Each conversion sent to 
                   // buffer
     _ALTS = 0;    // AD1CON2<0> -- Sample MUXA only
     // _CN2PDE = 1; // Do we need this?
@@ -573,7 +583,7 @@ void configADC(void)
     // _CH0NA = 0;   // AD1CHS<7:5> -- Use VDD as negative input
     // _CH0SA = 0;  // AD1CHS<4:0> -- Use AN0 as positive input
     // AD1CSSL register
-    AD1CSSL = 0b0111111000010010;  // AD1CSSL<15:0> -- Skip all channels on 
+    AD1CSSL = 0b0111111000010011;  // AD1CSSL<15:0> -- Skip all channels on 
                   // input scan -- see the CSCNA bits in
                   // AD1CON2
     _ADON = 1;    // AD1CON1<15> -- Turn on A/D
@@ -583,6 +593,7 @@ void configInterrupt(){
  // Compare comparator 3 on C3INC to Voltage
 }
 void pinSetup(){
+    _TRISA0 = 1; //AN0
     _TRISA1 = 1; //AN1
     _TRISB2 = 1; //AN4
     _TRISA2 = 1; //AN13
@@ -593,7 +604,7 @@ void pinSetup(){
     _TRISB13 = 1; //AN11
     _TRISB12 = 1; //AN12
 
-
+    _ANSA0 = 1; //AN0
     _ANSA1 = 1; //AN1
     _ANSB2 = 1; //AN4
     _ANSA2 = 1; //AN13
@@ -616,9 +627,6 @@ int main(){
     pinSetup();
     configADC();
     configInterrupt();
-    // get out of the lander (could switch to line follow until the 4th QRD is triggered but we thought this was better
-    driveForSeconds(countsPerDegreesPerSecond(720), 2, FORWARD);
-    turnForDegrees(540, 90, LEFT);
 
     while(notFinished){        
         switch(currentState){
@@ -631,6 +639,7 @@ int main(){
                 // else{
                 //     checkForBall();
                 // }
+                checkForEnd();
                 break;
             case (NAVIGATE_CANYON):
                 navigateCanyon();
