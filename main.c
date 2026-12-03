@@ -480,7 +480,7 @@ void adjustSatellite(){
     }
     OC1R = OC1R + 86;
     _LATB8 = 1; // SWITCH B7 to B8
-
+}
 // SETUP FUNCTIONS
 void oscSetup(){
     oscFreq = 8000000;
