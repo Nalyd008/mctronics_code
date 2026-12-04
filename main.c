@@ -16,7 +16,7 @@
 #define FALSE 0
 #define FORWARD 0
 #define BACKWARD 1
-#define LEFT 1
+#define LEFT 1 
 #define RIGHT 0
 
 // IF YOU CHANGE THESE VALUES MAKE SURE YOU CHANGE THE VALUES FOR AD1CSSL AND IN pinSetup()
@@ -92,6 +92,7 @@ int timerPrescaler;
 int microSteps = 8;
 int FULL_STEPS_PER_REVOLUTION = 200;
 unsigned int ball = 1;
+int gotBall = 0;
 
 
 
@@ -133,7 +134,7 @@ void _ISR _CompInterrupt(void){
     _CMIF =0;
     if(CM3CONbits.CEVT){
         CM1CONbits.CEVT = 0;
-        // GetBall();
+        //getBall();
     }
 }
 void _ISR _T1Interrupt(void){
@@ -145,11 +146,11 @@ void _ISR _T2Interrupt(void){
     timer2Done = 1;
 }
 
-// void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void) {
-//     _INT0IF = 0;
-//     _INT0IE = 0;
-//     PingPongPickUp();
-// }
+void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void) {
+     _INT0IF = 0;
+     _INT0IE = 0;
+    getBall();
+}
 
 
 
@@ -293,12 +294,11 @@ int checkBallColor(){
 void getBall(){
     setMotorSpeed(0, FORWARD, LEFT);
     setMotorSpeed(0, FORWARD, RIGHT);
-    turnForDegrees(540, 90, LEFT);
-    driveForSeconds(360, 7, BACKWARD); //change this
-    stopForSeconds(4); //this too
-    driveForSeconds(360, 7, FORWARD); //also this
-    turnForDegrees(540, 90, RIGHT);
-    hasBall = TRUE;
+    turnForDegrees(540, 80, LEFT);
+    driveForSeconds(countsPerDegreesPerSecond(180),2,BACKWARD);    
+    stopForSeconds(2);
+    driveForSeconds(countsPerDegreesPerSecond(180),2,FORWARD);    
+    turnForDegrees(540, 80, RIGHT);
 }
 void depositBall() {
     //move forward
@@ -359,9 +359,7 @@ void navigateCanyon(){
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
     rightSenseVoltage = rightSenseVoltage * rightSenseVoltage;
     leftSenseVoltage = leftSenseVoltage * leftSenseVoltage;
-    double error = (leftSenseVoltage - rightSenseVoltage);
-    double combined = rightSenseVoltage * leftSenseVoltage;
-   
+    double error = (leftSenseVoltage - rightSenseVoltage);   
     
     // if(rightSenseVoltage < .2 && leftSenseVoltage < .2){
     //     speedMultiplier = .35;
@@ -428,13 +426,16 @@ void checkForLine(){
             setMotorSpeed(400,exitDirection,FORWARD);
         }
         currentState = FOLLOW_LINE;
-        
+        tasksDone+=1;
+
+   
     }
     
 }
 void checkForBall(){
     double ballIR = convertAnalogToVoltage(BALL_IR_ANALOG);
-    if(ballIR > THRESHOLD_BALL_VOLTAGE){
+    if(ballIR > THRESHOLD_BALL_VOLTAGE && gotBall == 0){
+        gotBall = 1;
         getBall();
     }
 }
@@ -471,15 +472,15 @@ void checkForEnd(){
     }
 }
 
-void PingPongPickUp(){
-    setMotorSpeed(0, FORWARD, LEFT);
-    setMotorSpeed(0, FORWARD, RIGHT);
-    turnForDegrees(540, 80, LEFT);
-    driveForSeconds(countsPerDegreesPerSecond(180),2,BACKWARD);    
-    stopForSeconds(2);
-    driveForSeconds(countsPerDegreesPerSecond(180),2,FORWARD);    
-    turnForDegrees(540, 80, RIGHT);
-}
+//void PingPongPickUp(){
+//    setMotorSpeed(0, FORWARD, LEFT);
+//    setMotorSpeed(0, FORWARD, RIGHT);
+//    turnForDegrees(540, 80, LEFT);
+//    driveForSeconds(countsPerDegreesPerSecond(180),2,BACKWARD);    
+//    stopForSeconds(2);
+//    driveForSeconds(countsPerDegreesPerSecond(180),2,FORWARD);    
+//    turnForDegrees(540, 80, RIGHT);
+//}
 
 void adjustSatellite(){
     driveForSeconds(200,0.3,FORWARD);
