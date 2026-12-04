@@ -70,9 +70,9 @@
 
     // Check for Line (exit canyon)
 #define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.5
-// #define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 0.35
-// #define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 0.35
-// #define TIME_STOP_WHEN_LOSE_LINE_SECONDS 0.5
+#define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 0.35
+#define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 0.35
+#define TIME_STOP_WHEN_LOSE_LINE_SECONDS 0.5
 
     // Satellite Alignment
 #define THRESHOLD_SATELLITE_LEFT_SHARP_VOLTAGE .4 // greater than
@@ -85,7 +85,6 @@ unsigned int tasksDone = 0;
 
 unsigned char timer1Done = 0;
 unsigned char timer2Done = 0;
-unsigned char lastSideSeen = LEFT;
 
 unsigned long oscFreq;
 int oscDiv;
@@ -362,9 +361,7 @@ void navigateCanyon(){
     leftSenseVoltage = leftSenseVoltage * leftSenseVoltage;
     double error = (leftSenseVoltage - rightSenseVoltage);
     double combined = rightSenseVoltage * leftSenseVoltage;
-    if(rightSenseVoltage > .3 || leftSenseVoltage > .3 ){
-        lastSideSeen = rightSenseVoltage > leftSenseVoltage ? 0 : 1;
-    }
+   
     
     // if(rightSenseVoltage < .2 && leftSenseVoltage < .2){
     //     speedMultiplier = .35;
@@ -414,20 +411,26 @@ void checkForLine(){
     double leftLight = convertAnalogToVoltage(LEFT_QRD_ANALOG);
     double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
     double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
-   
-    if( middleLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE ){
-    // if(middleLight < THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE){
-            // int stopTMR = timerCountsPerSecond(TIME_STOP_WHEN_LOSE_LINE_SECONDS);
-            // setMotorSpeed(0,FORWARD,LEFT);
-            // setMotorSpeed(0,FORWARD,RIGHT);
-            // TMR1 = 0;
-            // while (stopTMR > TMR1) {
-            // }
-            // tasksDone+=1;
-            currentState = FOLLOW_LINE;
-            stopForSeconds(3);
-            turnForSeconds(300,1,lastSideSeen);
-        } // value good now
+    unsigned int exitDirection;
+    
+    if (leftLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
+        exitDirection = LEFT;
+    }
+    if (rightLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
+        exitDirection = RIGHT;
+    }
+    if(exitDirection == LEFT || exitDirection == RIGHT){
+        driveForSeconds(200,0.3,FORWARD);
+        setMotorSpeed(0,LEFT,FORWARD);
+        setMotorSpeed(0,RIGHT,FORWARD);
+        while(middleLight > THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
+            middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
+            setMotorSpeed(400,exitDirection,FORWARD);
+        }
+        currentState = FOLLOW_LINE;
+        
+    }
+    
 }
 void checkForBall(){
     double ballIR = convertAnalogToVoltage(BALL_IR_ANALOG);
@@ -501,6 +504,16 @@ void adjustSatellite(){
     }
     OC1R = OC1R + 86;
     _LATB8 = 1; // SWITCH B7 to B8
+}
+void exitLander(){
+    double qrd4 = convertAnalogToVoltage(END_QRD_ANALOG);
+    while(qrd4 > THRESHOLD_END_QRD_VOLTAGE){
+        qrd4 = convertAnalogToVoltage(END_QRD_ANALOG);
+        lineFollow();
+    }
+    driveForSeconds(200,0.3,FORWARD);
+    turnForDegrees(300,80,LEFT);
+    
 }
 // SETUP FUNCTIONS
 void oscSetup(){
@@ -639,7 +652,7 @@ void pinSetup(){
 }
 int main(){
     unsigned char notFinished = TRUE;
-    currentState = FOLLOW_LINE;
+    
 
     oscSetup();
     clearRegisters();
@@ -649,7 +662,8 @@ int main(){
     pinSetup();
     configADC();
     configInterrupt();
-
+    exitLander();
+    currentState = FOLLOW_LINE;
     while(notFinished){        
         switch(currentState){
             case (FOLLOW_LINE):
