@@ -64,8 +64,8 @@
 #define KP_SPEED_DOWN_TWO_LIGHT_OFF .7
 
     // Canyon Navigation 
-#define CANYON_BASE_SPEED 700
-#define KP_CANYON .4
+#define CANYON_BASE_SPEED 800
+#define KP_CANYON .45
 
 
     // Check for Line (exit canyon)
@@ -361,6 +361,7 @@ void navigateCanyon(){
     rightSenseVoltage = rightSenseVoltage * rightSenseVoltage;
     leftSenseVoltage = leftSenseVoltage * leftSenseVoltage;
     double error = (leftSenseVoltage - rightSenseVoltage);
+    double combined = rightSenseVoltage * leftSenseVoltage;
     if(rightSenseVoltage > .3 || leftSenseVoltage > .3 ){
         lastSideSeen = rightSenseVoltage > leftSenseVoltage ? 0 : 1;
     }
@@ -371,11 +372,17 @@ void navigateCanyon(){
 
     int leftSpeed = CANYON_BASE_SPEED * (1 - (error * KP_CANYON)) ;
     int rightSpeed = CANYON_BASE_SPEED * (1 + (error * KP_CANYON)) ;
-
-    // if(rightSenseVoltage < .2 && leftSenseVoltage < .2){
-    //     rightSpeed = 100;
-    //     leftSpeed = 100;
+    if (leftSpeed < 0){
+        leftSpeed = 100;
+    }
+    if (rightSpeed <0){
+        rightSpeed = 100;
+    }
+    // if(combined > .01){
+    //     
     // }
+
+
     setMotorSpeed(leftSpeed,FORWARD,LEFT);
     setMotorSpeed(rightSpeed,FORWARD,RIGHT);
 }
@@ -419,7 +426,7 @@ void checkForLine(){
             // tasksDone+=1;
             currentState = FOLLOW_LINE;
             stopForSeconds(3);
-            // turnForSeconds(300,1,lastSideSeen);
+            turnForSeconds(300,1,lastSideSeen);
         } // value good now
 }
 void checkForBall(){
