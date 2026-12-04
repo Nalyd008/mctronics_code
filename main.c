@@ -359,9 +359,7 @@ void navigateCanyon(){
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
     rightSenseVoltage = rightSenseVoltage * rightSenseVoltage;
     leftSenseVoltage = leftSenseVoltage * leftSenseVoltage;
-    double error = (leftSenseVoltage - rightSenseVoltage);
-    double combined = rightSenseVoltage * leftSenseVoltage;
-   
+    double error = (leftSenseVoltage - rightSenseVoltage);   
     
     // if(rightSenseVoltage < .2 && leftSenseVoltage < .2){
     //     speedMultiplier = .35;
@@ -428,7 +426,9 @@ void checkForLine(){
             setMotorSpeed(400,exitDirection,FORWARD);
         }
         currentState = FOLLOW_LINE;
-        
+        tasksDone+=1;
+
+   
     }
     
 }
