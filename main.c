@@ -32,10 +32,10 @@
 
 #define BALL_QRD_ANALOG ADC1BUF1
 #define SATELITE_IR_ANALOG ADC1BUF11
-#define BALL_IR_ANALOG ADC1BUF0
+#define BALL_IR_ANALOG ADC1BUF11
 #define END_QRD_ANALOG ADC1BUF12
 //Threshold values REMEMBER BLACK = HIGH ON QRDs
-#define THRESHOLD_BALL_VOLTAGE 2.5
+#define THRESHOLD_BALL_VOLTAGE 1.8
 
     // Trigger for canyon
 #define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE 2
@@ -46,10 +46,10 @@
 
     // Trigger for ball drop off
 #define THRESHOLD_CHECK_BOX_LEFT_QRD_VOLTAGE 2.64
-#define THRESHOLD_CHECK_BOX_MIDDLE_QRD_VOLTAGE .33
+#define THRESHOLD_CHECK_BOX_MIDDLE_QRD_VOLTAGE 1
 #define THRESHOLD_CHECK_BOX_RIGHT_QRD_VOLTAGE 2.64
-#define THRESHOLD_CHECK_BOX_LEFT_SHARP_VOLTAGE 1
-#define THRESHOLD_CHECK_BOX_RIGHT_SHARP_VOLTAGE 1
+#define THRESHOLD_CHECK_BOX_LEFT_SHARP_VOLTAGE .8
+#define THRESHOLD_CHECK_BOX_RIGHT_SHARP_VOLTAGE .8
 
     // Ball sorter color
 #define THRESHOLD_BALL_COLOR_QRD_VOLTAGE 2
@@ -115,28 +115,6 @@ void adjustSatellite();
 void depositBall();
 void getBall();
 
-// INTERRUPTS
-// Comparator on AN0
-// void _ISR //*Comparator for when 4th qrd goes high(void){
-//     _flag = 0;
-//     if(currentState = FOLLOW_LINE && isBallDropped){
-//         adjustSatellite();
-//     }
-// }
-// Comparator on AN12
-// void _ISR //*Comparator for when ball dropper detected goes high(void){
-//     _flag = 0;
-//     if(currentState = FOLLOW_LINE && !hasBall){
-//         getBall();
-//     }
-// }
-void _ISR _CompInterrupt(void){
-    _CMIF =0;
-    if(CM3CONbits.CEVT){
-        CM1CONbits.CEVT = 0;
-        //getBall();
-    }
-}
 void _ISR _T1Interrupt(void){
     _T1IF = 0;
     timer1Done = 1;
@@ -146,11 +124,6 @@ void _ISR _T2Interrupt(void){
     timer2Done = 1;
 }
 
-void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void) {
-     _INT0IF = 0;
-     _INT0IE = 0;
-    getBall();
-}
 
 
 
@@ -277,79 +250,72 @@ void driveForSeconds(double speed, double seconds, unsigned char direction){
 void stopForSeconds(double seconds){
     driveForSeconds(0,seconds,1);
 }
-int checkBallColor(){
-    /*Returns 1 for BLACK, 0 for WHITE*/ 
-    int color;
+void driveUntilLine(double speed, unsigned char direction){
+    double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);;
+    while(middleLight > THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
+        middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
+        setMotorSpeed(speed,FORWARD ^ direction ,LEFT);
+        setMotorSpeed(speed,FORWARD ^ direction,RIGHT);
+    }
+}
+void turnUntilLine(double speed, unsigned char direction){
+    double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);;
+    while(middleLight > THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
+        middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
+        setMotorSpeed(speed,FORWARD ^ direction,LEFT);
+        setMotorSpeed(speed,BACKWARD ^ direction ,RIGHT);
+    }
+}
+unsigned char checkBallColor(){
+    /*Returns 1 for WHITE, 0 for BLACK*/ 
     double QRDcolor = convertAnalogToVoltage(BALL_QRD_ANALOG);
     
     if (QRDcolor < THRESHOLD_BALL_COLOR_QRD_VOLTAGE) {
-        color = 1;
+        return 1;
     }
-    else {
-        color = 0;
+    return 0;
+}
+void lineFollowForSeconds(double seconds){
+    TMR1 = 0;
+    PR1 = timerCountsPerSecond(seconds);
+    timer1Done = 0;
+    while(!timer1Done){
+        lineFollow();
     }
-
-    return color;
 }
 void getBall(){
-    setMotorSpeed(0, FORWARD, LEFT);
-    setMotorSpeed(0, FORWARD, RIGHT);
-    turnForDegrees(540, 80, LEFT);
-    driveForSeconds(countsPerDegreesPerSecond(180),2,BACKWARD);    
+    lineFollowForSeconds(.5);
+    turnForDegrees(180, 90, LEFT);
+    driveForSeconds(180,2.5,BACKWARD);    
     stopForSeconds(2);
-    driveForSeconds(countsPerDegreesPerSecond(180),2,FORWARD);    
-    turnForDegrees(540, 80, RIGHT);
+    driveUntilLine(180,FORWARD);
+    driveForSeconds(180,.75,FORWARD);  
+    turnUntilLine(180,RIGHT);
 }
 void depositBall() {
+    double middleLight = 3.3;
     //move forward
      // white is 1
-    
+    unsigned char color = checkBallColor();
+    lineFollowForSeconds(.65);
+    stopForSeconds(.2);
+    turnForDegrees(180,90,LEFT ^ color);
+    stopForSeconds(.2);
+    driveForSeconds(100,.1,BACKWARD);
+    driveForSeconds(200,.6,BACKWARD);
+    stopForSeconds(.2);
+    _LATB9 = 1; // solenoid trigger on 
+    stopForSeconds(.75);
+    _LATB9 = 0; // solenoid trigger off
+    driveForSeconds(100,.1,FORWARD);
+    driveForSeconds(200,.6,FORWARD);
+    stopForSeconds(.2);
+    turnUntilLine(180,color);
+    // turnForDegrees(180,90,RIGHT ^ color);
+    stopForSeconds(.2);
 
-    stopForSeconds(2);
-    int color;
-    color = checkBallColor();
-    TMR1 = 0;
-    PR1 = timerCountsPerSecond(1.25);
-    timer1Done = 0;
-
-//        while(!timer1Done){
-//            lineFollow(1);
-//        }
-//        stopForSeconds(2);
-    driveForSeconds(200,2.4,FORWARD);
-    
-    if(color == 0){
-        
-        turnForDegrees(540,120,LEFT);
-        stopForSeconds(2);
-        driveForSeconds(200,.8,BACKWARD);
-        stopForSeconds(2);
-        _LATB14 = 1; // solenoid trigger on 
-        stopForSeconds(4);
-        _LATB14 = 0; // solenoid trigger off
-        stopForSeconds(2);
-        driveForSeconds(200,.45,FORWARD);
-        stopForSeconds(2);
-        turnForDegrees(540,140,RIGHT);
-        stopForSeconds(2);
-    }
-    else{
-      
-        turnForDegrees(540,140,RIGHT);
-        stopForSeconds(2);
-        driveForSeconds(200,.8,BACKWARD);
-        stopForSeconds(2);
-        _LATB14 = 1; // solenoid trigger on 
-        stopForSeconds(4);
-        _LATB14 = 0; // solenoid trigger off
-        stopForSeconds(2);
-        driveForSeconds(200,.45,FORWARD);
-        stopForSeconds(2);
-        turnForDegrees(540,140,LEFT);
-        stopForSeconds(2);
-    }
-    tasksDone+=1;
-    ball = 0;
+    // tasksDone+=1;
+    // ball = 0;
     
     
 }
@@ -460,7 +426,7 @@ void checkForBox(){
     double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
     double rightSenseVoltage = convertAnalogToVoltage(RIGHT_SHARP_ANALOG);
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
-    if(middleLight < THRESHOLD_CHECK_BOX_MIDDLE_QRD_VOLTAGE && leftLight < THRESHOLD_CHECK_BOX_LEFT_QRD_VOLTAGE && rightLight < THRESHOLD_CHECK_BOX_RIGHT_QRD_VOLTAGE && rightSenseVoltage > THRESHOLD_CHECK_BOX_RIGHT_SHARP_VOLTAGE && leftSenseVoltage > THRESHOLD_CHECK_BOX_LEFT_SHARP_VOLTAGE){ // NEED TO MESS WITH THESE TO GET IT TO  TRANSITION
+    if(middleLight < THRESHOLD_CHECK_BOX_MIDDLE_QRD_VOLTAGE && rightSenseVoltage > THRESHOLD_CHECK_BOX_RIGHT_SHARP_VOLTAGE && leftSenseVoltage > THRESHOLD_CHECK_BOX_LEFT_SHARP_VOLTAGE){ // NEED TO MESS WITH THESE TO GET IT TO  TRANSITION
         depositBall();
     }
 }
@@ -663,18 +629,20 @@ int main(){
     pinSetup();
     configADC();
     configInterrupt();
-    exitLander();
+    // exitLander();
     currentState = FOLLOW_LINE;
     while(notFinished){        
         switch(currentState){
             case (FOLLOW_LINE):
                 lineFollow();
                 checkForCanyon();
+                checkForBox();
+                checkForBall();
                 if(hasBall){
-                     checkForBox();
-                 }
+                     
+                }
                  else{
-                     checkForBall();
+                     
                  }
                 if(tasksDone == 2){
                     checkForEnd();
