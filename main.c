@@ -16,8 +16,8 @@
 #define FALSE 0
 #define FORWARD 0
 #define BACKWARD 1
-#define LEFT 0
-#define RIGHT 1
+#define LEFT 1
+#define RIGHT 0
 
 // IF YOU CHANGE THESE VALUES MAKE SURE YOU CHANGE THE VALUES FOR AD1CSSL AND IN pinSetup()
 #define LEFT_SHARP_ANALOG ADC1BUF10
@@ -32,17 +32,23 @@
 
 #define BALL_QRD_ANALOG ADC1BUF1
 #define SATELITE_IR_ANALOG ADC1BUF11
-#define BALL_IR_ANALOG ADC1BUF12
 
-//Threshold values REMEMBER BLACK = HIGH ON QRDs
+//#define BALL_IR_ANALOG ADC1BUF0
+
+#define END_QRD_ANALOG ADC1BUF12
+
+#define THRESHOLD_BALL_VOLTAGE_IR 0.5
+
+//Threshold values REMEMBER BLACK = HIGH ON QRD
+
 #define THRESHOLD_BALL_VOLTAGE 2.5
 
     // Trigger for canyon
-#define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE 1.1
-#define THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE 1.1
-#define THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE 1.1
-#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE 0.7
-#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE 0.7
+#define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE 2
+#define THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE 2
+#define THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE 2
+#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE .4
+#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE .4
 
     // Trigger for ball drop off
 #define THRESHOLD_CHECK_BOX_LEFT_QRD_VOLTAGE 2.64
@@ -55,31 +61,33 @@
 #define THRESHOLD_BALL_COLOR_QRD_VOLTAGE 2
 
     // Line Follow
-#define LINE_FOLLOW_BASE_SPEED 1200 // WE TWEAKED THESE FOR LINE FOLLOWING
-#define KP_SPEED_UP_ONE_LIGHT_OFF 0
-#define KP_SPEED_UP_ONE_LIGHT_OFF 0
+#define LINE_FOLLOW_BASE_SPEED 600 // WE TWEAKED THESE FOR LINE FOLLOWING
 
-#define KP_SPEED_DOWN_ONE_LIGHT_OFF .3
-#define KP_SPEED_DOWN_ONE_LIGHT_OFF .3
+#define KP_SPEED_DOWN_ONE_LIGHT_OFF .85
+#define KP_SPEED_UP_ONE_LIGHT_OFF .85
 
-#define KP_SPEED_UP_TWO_LIGHT_OFF .8
-#define KP_SPEED_DOWN_TWO_LIGHT_OFF .8
+#define KP_SPEED_UP_TWO_LIGHT_OFF .7
+#define KP_SPEED_DOWN_TWO_LIGHT_OFF .7
 
-    // Canyon Navigation
-#define CANYON_BASE_SPEED 700
-#define KP_CANYON 360
+    // Canyon Navigation 
+#define CANYON_BASE_SPEED 800
+#define KP_CANYON .45
+
 
     // Check for Line (exit canyon)
-#define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.3
-#define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 0.3
-#define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 0.3
+#define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.5
+#define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 0.35
+#define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 0.35
+#define TIME_STOP_WHEN_LOSE_LINE_SECONDS 0.5
 
     // Satellite Alignment
 #define THRESHOLD_SATELLITE_LEFT_SHARP_VOLTAGE .4 // greater than
 #define THRESHOLD_SATELLITE_RIGHT_SHARP_VOLTAGE .4 // greater than
 #define SATELLITE_SERVO_STARTING_DUTY_CYCLE .1 // varies from .1 to .2 for max and min of servo
-#define THRESHOLD_SATELLITE_IR_VOLTAGE .4 // less than
+#define THRESHOLD_SATELLITE_IR_VOLTAGE .5 // greater than
+#define THRESHOLD_END_QRD_VOLTAGE 0.3 //less than
 
+unsigned int tasksDone = 0;
 
 unsigned char timer1Done = 0;
 unsigned char timer2Done = 0;
@@ -87,9 +95,11 @@ unsigned char timer2Done = 0;
 unsigned long oscFreq;
 int oscDiv;
 int timerPrescaler;
-int microSteps = 4;
+int microSteps = 8;
 int FULL_STEPS_PER_REVOLUTION = 200;
 unsigned int ball = 1;
+
+
 
 enum ROBOT_STATE{
     STOPPED,
@@ -141,16 +151,20 @@ void _ISR _T2Interrupt(void){
     timer2Done = 1;
 }
 
-void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void){
-    //_INTOIF = 0;
-    _INT0IE = 0;
-    PingPongPickUp();
-}
+// void __attribute__((interrupt, no_auto_psv)) _INT0Interrupt(void) {
+//     _INT0IF = 0;
+//     _INT0IE = 0;
+//     PingPongPickUp();
+// }
+
 
 
 // HELPER FUNCTIONS
 double convertAnalogToVoltage(double analogInput){
     return (analogInput / 4096.) * 3.3;
+}
+double convertAnalogToDecimal(double analogInput){
+    return (analogInput / 4096.);
 }
 int countsPerRevolutionPerSecond(double revolutionsPerSecond){
     int clockCounts = (oscFreq / oscDiv) / (FULL_STEPS_PER_REVOLUTION * microSteps * revolutionsPerSecond);
@@ -211,7 +225,7 @@ void setMotorSpeed(double speedInDegreesPerSecond, unsigned char direction, unsi
         // currentRightSpeed += delta;
 
         // int speed = abs(currentRightSpeed);
-        _LATB7 = direction;
+        _LATA4 = direction^1;
         OC3RS = speed;
         OC3R = (speed + 1) * dutyCycle;
         
@@ -223,7 +237,7 @@ void setMotorSpeed(double speedInDegreesPerSecond, unsigned char direction, unsi
         // long double delta = error / kp;
         // currentLeftSpeed += delta;
         // int speed = abs(currentLeftSpeed);
-        _LATB8 = direction;
+        _LATB4 = direction^1;
         OC2RS = speed;
         OC2R = (speed+1) * dutyCycle;
         
@@ -283,8 +297,7 @@ int checkBallColor(){
     return color;
 }
 void getBall(){
-    setMotorSpeed(0, FORWARD, LEFT);
-    setMotorSpeed(0, FORWARD, RIGHT);
+    stopForSeconds(3);
     turnForDegrees(540, 90, LEFT);
     driveForSeconds(360, 7, BACKWARD); //change this
     stopForSeconds(4); //this too
@@ -340,61 +353,62 @@ void depositBall() {
         turnForDegrees(540,140,LEFT);
         stopForSeconds(2);
     }
-    
+    tasksDone+=1;
     ball = 0;
     
     
 }
 void navigateCanyon(){
+    
     double rightSenseVoltage = convertAnalogToVoltage(RIGHT_SHARP_ANALOG); // adjust these values for differences in robots
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
+    rightSenseVoltage = rightSenseVoltage * rightSenseVoltage;
+    leftSenseVoltage = leftSenseVoltage * leftSenseVoltage;
     double error = (leftSenseVoltage - rightSenseVoltage);
-
-    int leftSpeed = CANYON_BASE_SPEED - (error * KP_CANYON);
-    int rightSpeed = CANYON_BASE_SPEED + (error * KP_CANYON);
+    //double combined = rightSenseVoltage * leftSenseVoltage;
+   
     
-    if (rightSpeed < 120){
-        rightSpeed = 120;
+    // if(rightSenseVoltage < .2 && leftSenseVoltage < .2){
+    //     speedMultiplier = .35;
+    // }
+
+    int leftSpeed = CANYON_BASE_SPEED * (1 - (error * KP_CANYON)) ;
+    int rightSpeed = CANYON_BASE_SPEED * (1 + (error * KP_CANYON)) ;
+    if (leftSpeed < 0){
+        leftSpeed = 100;
     }
-    if(leftSpeed < 120){
-        leftSpeed = 120;
+    if (rightSpeed <0){
+        rightSpeed = 100;
     }
-    setMotorSpeed(rightSpeed,FORWARD,LEFT);
-    setMotorSpeed(leftSpeed,FORWARD,RIGHT);
+    // if(combined > .01){
+    //     
+    // }
+
+
+    setMotorSpeed(leftSpeed,FORWARD,LEFT);
+    setMotorSpeed(rightSpeed,FORWARD,RIGHT);
 }
 void lineFollow(){
-    double leftLight = convertAnalogToVoltage(LEFT_QRD_ANALOG);
-    double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
-    double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
+    double leftLight = convertAnalogToDecimal(LEFT_QRD_ANALOG);
+    double middleLight = convertAnalogToDecimal(MIDDLE_QRD_ANALOG);
+    double rightLight = convertAnalogToDecimal(RIGHT_QRD_ANALOG);
 
     unsigned char leftDir = FORWARD;
     unsigned char rightDir = FORWARD;
 
     // light goes high on black, low on white
-    int leftSpeed = LINE_FOLLOW_BASE_SPEED * (1 + (leftLight * KP_SPEED_UP_ONE_LIGHT_OFF) - 
-    (rightLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((rightLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + 
-    (leftLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
+    int leftSpeed =  LINE_FOLLOW_BASE_SPEED * (1 + (leftLight * KP_SPEED_UP_ONE_LIGHT_OFF) - (rightLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((rightLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + (leftLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
+    int rightSpeed = LINE_FOLLOW_BASE_SPEED * (1 + (rightLight * KP_SPEED_UP_ONE_LIGHT_OFF) - (leftLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((leftLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + (rightLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
 
-    int rightSpeed = LINE_FOLLOW_BASE_SPEED * (1 + (rightLight * KP_SPEED_UP_ONE_LIGHT_OFF) - 
-    (leftLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((leftLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + 
-    (rightLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
+    // if(leftSpeed < 0){
+    //     leftSpeed = abs(leftSpeed);
+    //     leftDir = BACKWARD;
+    // }
+    // if(rightSpeed < 0){
+    //     rightSpeed = abs(rightSpeed);
+    //     rightDir = BACKWARD;
+    // }
 
-    if(leftSpeed < 0){
-        leftSpeed = abs(leftSpeed);
-        leftDir = BACKWARD;
-    }
-    if(rightSpeed < 0){
-        rightSpeed = abs(rightSpeed);
-        rightDir = BACKWARD;
-    }
-
-    if(rightSpeed < 150){
-        rightSpeed = 0;
-    }
-    if(leftSpeed < 150){
-        leftSpeed = 0;
-    }
-    
     setMotorSpeed(leftSpeed,leftDir,LEFT);
     setMotorSpeed(rightSpeed,rightDir,RIGHT);
 }
@@ -402,22 +416,31 @@ void checkForLine(){
     double leftLight = convertAnalogToVoltage(LEFT_QRD_ANALOG);
     double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
     double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
-   
-    if(leftLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE ||
-        middleLight < THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE ||
-        rightLight < THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE){
-            int stopTMR = timerCountsPerSecond(0.2);
-            setMotorSpeed(0,FORWARD,LEFT);
-            setMotorSpeed(0,FORWARD,RIGHT);
-            TMR1 = 0;
-            while (stopTMR > TMR1) {
-            }
-            currentState = FOLLOW_LINE;
-        } // value good now
+    unsigned int exitDirection;
+    
+    if (leftLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
+        exitDirection = LEFT;
+    }
+    if (rightLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
+        exitDirection = RIGHT;
+    }
+    if(exitDirection == LEFT || exitDirection == RIGHT){
+        driveForSeconds(200,0.3,FORWARD);
+        setMotorSpeed(0,LEFT,FORWARD);
+        setMotorSpeed(0,RIGHT,FORWARD);
+        while(middleLight > THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
+            middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
+            setMotorSpeed(400,exitDirection,FORWARD);
+        }
+        currentState = FOLLOW_LINE;
+        
+    }
+    
 }
 void checkForBall(){
-    double ballIR = convertAnalogToVoltage(BALL_IR_ANALOG);
-    if(ballIR > THRESHOLD_BALL_VOLTAGE){
+    int ballIR = _RB7;
+    if(ballIR <= 0.5){
+        stopForSeconds(15);
         getBall();
     }
 }
@@ -427,7 +450,7 @@ void checkForCanyon(){
     double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
     double rightSenseVoltage = convertAnalogToVoltage(RIGHT_SHARP_ANALOG);
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
-
+x
     if(leftLight > THRESHOLD_CANYON_LEFT_QRD_VOLTAGE &&
         middleLight > THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE && 
         rightLight > THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE && 
@@ -446,19 +469,37 @@ void checkForBox(){
         depositBall();
     }
 }
-//tell it to go back to line follow
-//code to read the ping pong ball here
-void adjustSatellite(){
-
-    turnForDegrees(540,120,LEFT);
-    TMR1 = 0;
-    PR1 = timerCountsPerSecond(1.25);
-    timer1Done = 0;
-
-    while(!timer1Done){
-        lineFollow();
+void checkForEnd(){
+    double qrd4 = convertAnalogToVoltage(END_QRD_ANALOG);
+    double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
+    if( qrd4 < THRESHOLD_END_QRD_VOLTAGE && middleLight < THRESHOLD_END_QRD_VOLTAGE){
+        adjustSatellite();
     }
+}
+
+void PingPongPickUp(){
+    setMotorSpeed(0, FORWARD, LEFT);
+    setMotorSpeed(0, FORWARD, RIGHT);
+    turnForDegrees(540, 80, LEFT);
+    driveForSeconds(countsPerDegreesPerSecond(180),2,BACKWARD);    
+    stopForSeconds(2);
+    driveForSeconds(countsPerDegreesPerSecond(180),2,FORWARD);    
+    turnForDegrees(540, 80, RIGHT);
+}
+
+void adjustSatellite(){
+    driveForSeconds(200,0.3,FORWARD);
+    turnForDegrees(300,80,LEFT);
+//    TMR1 = 0;
+//    PR1 = timerCountsPerSecond(0.5);
+//    timer1Done = 0;
+//
+//    while(!timer1Done){
+//        lineFollow();
+//    }
+    driveForSeconds(400,1.5,FORWARD);
     currentState = STOPPED;
+
     OC1R = 250;       // TS tart servo with zero pulse width
     OC1RS = 10000;    // Servo PWM period: about 20 ms
     double IR = (ADC1BUF11 / 4096.);
@@ -467,19 +508,19 @@ void adjustSatellite(){
         for(int i = 0; i < 10000; i++); // Add increasing duty cycle
         IR = (ADC1BUF11 / 4096.);
     }
-    _LATB7 = 1;
+    OC1R = OC1R + 86;
+    _LATB8 = 1; // SWITCH B7 to B8
 }
-
-void PingPongPickUp(){
-    setMotorSpeed(0, FORWARD, LEFT);
-    setMotorSpeed(0, FORWARD, RIGHT);
-    turnForDegrees(540, 90, LEFT);
-    driveForSeconds(countsPerDegreesPerSecond(720),.5,BACKWARD);    
-    stopForSeconds(2);
-    driveForSeconds(countsPerDegreesPerSecond(720),.5,FORWARD);    
-    turnForDegrees(540, 90, RIGHT);
+void exitLander(){
+    double qrd4 = convertAnalogToVoltage(END_QRD_ANALOG);
+    while(qrd4 > THRESHOLD_END_QRD_VOLTAGE){
+        qrd4 = convertAnalogToVoltage(END_QRD_ANALOG);
+        lineFollow();
+    }
+    driveForSeconds(200,0.3,FORWARD);
+    turnForDegrees(300,80,LEFT);
+    
 }
-
 // SETUP FUNCTIONS
 void oscSetup(){
     oscFreq = 8000000;
@@ -570,7 +611,7 @@ void configADC(void)
                   // AD1CHS register) -- Selecting '0' here
                   // probably makes writing to the AD1CSSL
                   // register unnecessary.
-    _SMPI = 7;    // AD1CON2<6:2> -- Each conversion sent to 
+    _SMPI = 8;    // AD1CON2<6:2> -- Each conversion sent to 
                   // buffer
     _ALTS = 0;    // AD1CON2<0> -- Sample MUXA only
     // _CN2PDE = 1; // Do we need this?
@@ -583,7 +624,7 @@ void configADC(void)
     // _CH0NA = 0;   // AD1CHS<7:5> -- Use VDD as negative input
     // _CH0SA = 0;  // AD1CHS<4:0> -- Use AN0 as positive input
     // AD1CSSL register
-    AD1CSSL = 0b0111111000010010;  // AD1CSSL<15:0> -- Skip all channels on 
+    AD1CSSL = 0b0111111000010011;  // AD1CSSL<15:0> -- Skip all channels on 
                   // input scan -- see the CSCNA bits in
                   // AD1CON2
     _ADON = 1;    // AD1CON1<15> -- Turn on A/D
@@ -593,30 +634,33 @@ void configInterrupt(){
  // Compare comparator 3 on C3INC to Voltage
 }
 void pinSetup(){
+    _TRISA0 = 1; //AN0
     _TRISA1 = 1; //AN1
     _TRISB2 = 1; //AN4
     _TRISA2 = 1; //AN13
     _TRISA3 = 1; //AN14
+    _TRISB7 = 1; // input for ball pickup 
 
     _TRISB15 = 1; //AN9
     _TRISB14 = 1; //AN10
     _TRISB13 = 1; //AN11
     _TRISB12 = 1; //AN12
 
-
+    _ANSA0 = 1; //AN0
     _ANSA1 = 1; //AN1
     _ANSB2 = 1; //AN4
     _ANSA2 = 1; //AN13
-    _ANSA3 = 1; //AN14
+    _ANSA3 = 1; //AN14 
 
     _ANSB15 = 1; //AN9
     _ANSB14 = 1; //AN10
     _ANSB13 = 1; //AN11
     _ANSB12 = 1; //AN12
+
 }
 int main(){
-    unsigned char notFinished = TRUE;    
-    currentState = FOLLOW_LINE;
+    unsigned char notFinished = TRUE;
+    
 
     oscSetup();
     clearRegisters();
@@ -626,17 +670,22 @@ int main(){
     pinSetup();
     configADC();
     configInterrupt();
-
+    exitLander();
+    currentState = FOLLOW_LINE;
     while(notFinished){        
         switch(currentState){
             case (FOLLOW_LINE):
                 lineFollow();
                 checkForCanyon();
-                if(hasBall){
-                    checkForBox();
-                }
-                else{
-                    checkForBall();
+                checkForBall();
+                // if(hasBall){
+                //      checkForBox();
+                //  }
+                //  else{
+                //      checkForBall();
+                //  }
+                if(tasksDone == 2){
+                    checkForEnd();
                 }
                 break;
             case (NAVIGATE_CANYON):
