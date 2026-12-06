@@ -32,7 +32,7 @@
 
 #define BALL_QRD_ANALOG ADC1BUF1
 #define SATELITE_IR_ANALOG ADC1BUF11
-#define BALL_IR_ANALOG ADC1BUF11
+#define BALL_IR_ANALOG ADC1BUF0
 #define END_QRD_ANALOG ADC1BUF12
 //Threshold values REMEMBER BLACK = HIGH ON QRDs
 #define THRESHOLD_BALL_VOLTAGE 1.8
@@ -65,11 +65,11 @@
 
     // Canyon Navigation 
 #define CANYON_BASE_SPEED 800
-#define KP_CANYON .45
+#define KP_CANYON .55
 
 
     // Check for Line (exit canyon)
-#define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.5
+#define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.35
 #define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 0.35
 #define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 0.35
 #define TIME_STOP_WHEN_LOSE_LINE_SECONDS 0.5
@@ -78,8 +78,9 @@
 #define THRESHOLD_SATELLITE_LEFT_SHARP_VOLTAGE .4 // greater than
 #define THRESHOLD_SATELLITE_RIGHT_SHARP_VOLTAGE .4 // greater than
 #define SATELLITE_SERVO_STARTING_DUTY_CYCLE .1 // varies from .1 to .2 for max and min of servo
-#define THRESHOLD_SATELLITE_IR_VOLTAGE .5 // greater than
+#define THRESHOLD_SATELLITE_IR_VOLTAGE 1.65 // greater than
 #define THRESHOLD_END_QRD_VOLTAGE 0.3 //less than
+#define SATELLITE_SLEEP_SECONDS .01
 
 unsigned int tasksDone = 0;
 
@@ -108,7 +109,7 @@ enum ROBOT_STATE nextState = STOPPED;
 
 unsigned char isCanyonDone = FALSE;
 unsigned char hasBall = FALSE;
-unsigned char isBallDropped = FALSE;
+unsigned char droppedBall = FALSE;
 
 // FORWARD DECLARATONS
 void adjustSatellite();
@@ -250,6 +251,12 @@ void driveForSeconds(double speed, double seconds, unsigned char direction){
 void stopForSeconds(double seconds){
     driveForSeconds(0,seconds,1);
 }
+void sleep(double seconds){
+    TMR1 = 0;
+    PR1 = timerCountsPerSecond(seconds);
+    timer1Done = 0;
+    while(!timer1Done);
+}
 void driveUntilLine(double speed, unsigned char direction){
     double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);;
     while(middleLight > THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
@@ -284,17 +291,17 @@ void lineFollowForSeconds(double seconds){
     }
 }
 void getBall(){
-    lineFollowForSeconds(.5);
+    lineFollowForSeconds(.425);
     turnForDegrees(180, 90, LEFT);
     driveForSeconds(180,2.5,BACKWARD);    
-    stopForSeconds(2);
+    stopForSeconds(.75);
     driveUntilLine(180,FORWARD);
     driveForSeconds(180,.75,FORWARD);  
     turnUntilLine(180,RIGHT);
+
+    hasBall = TRUE;
 }
 void depositBall() {
-    double middleLight = 3.3;
-    //move forward
      // white is 1
     unsigned char color = checkBallColor();
     lineFollowForSeconds(.65);
@@ -313,15 +320,13 @@ void depositBall() {
     turnUntilLine(180,color);
     // turnForDegrees(180,90,RIGHT ^ color);
     stopForSeconds(.2);
-
-    // tasksDone+=1;
-    // ball = 0;
+    lineFollowForSeconds(.75);
     
-    
+    droppedBall = TRUE;
 }
 void navigateCanyon(){
     
-    double rightSenseVoltage = convertAnalogToVoltage(RIGHT_SHARP_ANALOG); // adjust these values for differences in robots
+    double rightSenseVoltage = convertAnalogToVoltage(RIGHT_SHARP_ANALOG) * 1.15; // adjust these values for differences in robots
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
     rightSenseVoltage = rightSenseVoltage * rightSenseVoltage;
     leftSenseVoltage = leftSenseVoltage * leftSenseVoltage;
@@ -336,7 +341,7 @@ void navigateCanyon(){
     if (leftSpeed < 0){
         leftSpeed = 100;
     }
-    if (rightSpeed <0){
+    if (rightSpeed < 0){
         rightSpeed = 100;
     }
     // if(combined > .01){
@@ -375,28 +380,32 @@ void checkForLine(){
     double leftLight = convertAnalogToVoltage(LEFT_QRD_ANALOG);
     double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
     double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
-    unsigned int exitDirection;
-    
-    if (leftLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
-        exitDirection = LEFT;
-    }
-    if (rightLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
-        exitDirection = RIGHT;
-    }
-    if(exitDirection == LEFT || exitDirection == RIGHT){
+
+    unsigned int exitDirection = leftLight > rightLight ? LEFT : RIGHT;
+    if (middleLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
+        currentState = FOLLOW_LINE;
         driveForSeconds(200,0.3,FORWARD);
         setMotorSpeed(0,LEFT,FORWARD);
         setMotorSpeed(0,RIGHT,FORWARD);
-        while(middleLight > THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
-            middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
-            setMotorSpeed(400,exitDirection,FORWARD);
-        }
-        currentState = FOLLOW_LINE;
-        tasksDone+=1;
+        turnUntilLine(300,exitDirection);
+        lineFollowForSeconds(1);
+        // if(timer2Done){
+        //     driveForSeconds(200,0.3,FORWARD);
+        //     setMotorSpeed(0,LEFT,FORWARD);
+        //     setMotorSpeed(0,RIGHT,FORWARD);
+        //     turnUntilLine(300,exitDirection);
+        //     // we are on line in a direction
+        //     // lineFollowForSeconds(.75);
+        //     // if(convertAnalogToVoltage(LEFT_SHARP_ANALOG) > .8 && convertAnalogToVoltage(RIGHT_SHARP_ANALOG) > .8){
+        //     //     turnForDegrees(300,120,LEFT);
+        //     //     turnUntilLine(300,LEFT);
+        //     // }
+        // }
+        
+        
 
-   
+        
     }
-    
 }
 void checkForBall(){
     double ballIR = convertAnalogToVoltage(BALL_IR_ANALOG);
@@ -418,12 +427,13 @@ void checkForCanyon(){
         rightSenseVoltage > THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE && 
         leftSenseVoltage > THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE){ // adjust value?
         currentState = NAVIGATE_CANYON;
+        TMR2 = 0;
+        PR2 = timerCountsPerSecond(2);
+        timer2Done = 0;
     }
 }
 void checkForBox(){    
-    double leftLight = convertAnalogToVoltage(LEFT_QRD_ANALOG);
     double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
-    double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
     double rightSenseVoltage = convertAnalogToVoltage(RIGHT_SHARP_ANALOG);
     double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
     if(middleLight < THRESHOLD_CHECK_BOX_MIDDLE_QRD_VOLTAGE && rightSenseVoltage > THRESHOLD_CHECK_BOX_RIGHT_SHARP_VOLTAGE && leftSenseVoltage > THRESHOLD_CHECK_BOX_LEFT_SHARP_VOLTAGE){ // NEED TO MESS WITH THESE TO GET IT TO  TRANSITION
@@ -449,28 +459,36 @@ void checkForEnd(){
 //}
 
 void adjustSatellite(){
+    OC1RS = 10000;
+    OC1R = 300;
+    unsigned char rotateDirection = LEFT;
     driveForSeconds(200,0.3,FORWARD);
     turnForDegrees(300,80,LEFT);
-//    TMR1 = 0;
-//    PR1 = timerCountsPerSecond(0.5);
-//    timer1Done = 0;
-//
-//    while(!timer1Done){
-//        lineFollow();
-//    }
-    driveForSeconds(400,1.5,FORWARD);
-    currentState = STOPPED;
-
-    OC1R = 250;       // TS tart servo with zero pulse width
-    OC1RS = 10000;    // Servo PWM period: about 20 ms
-    double IR = (ADC1BUF11 / 4096.);
-    while(IR < THRESHOLD_SATELLITE_IR_VOLTAGE&& OC1R < 1250){
-        OC1R += 1;
-        for(int i = 0; i < 10000; i++); // Add increasing duty cycle
-        IR = (ADC1BUF11 / 4096.);
+    lineFollowForSeconds(1.5);
+    setMotorSpeed(0,FORWARD,LEFT);
+    setMotorSpeed(0,FORWARD,RIGHT);
+    
+    while(convertAnalogToVoltage(SATELITE_IR_ANALOG) < THRESHOLD_SATELLITE_IR_VOLTAGE){
+        switch(rotateDirection){
+            case (LEFT):
+                sleep(SATELLITE_SLEEP_SECONDS);
+                OC1R +=1;
+                if (OC1R > 799){
+                    rotateDirection = RIGHT;
+                }
+                break;
+            case (RIGHT):
+                sleep(SATELLITE_SLEEP_SECONDS);
+                OC1R -=1;
+                if (OC1R < 301){
+                    rotateDirection = LEFT;
+                }
+                break;
+        }    // Add increasing duty cycle
     }
-    OC1R = OC1R + 86;
-    _LATB8 = 1; // SWITCH B7 to B8
+    OC1R = OC1R + 43;
+    _LATB8 = 1; 
+    currentState = STOPPED;
 }
 void exitLander(){
     double qrd4 = convertAnalogToVoltage(END_QRD_ANALOG);
@@ -479,8 +497,7 @@ void exitLander(){
         lineFollow();
     }
     driveForSeconds(200,0.3,FORWARD);
-    turnForDegrees(300,80,LEFT);
-    
+    turnUntilLine(300,LEFT);    
 }
 // SETUP FUNCTIONS
 void oscSetup(){
@@ -509,10 +526,9 @@ void timerSetup(){
     PR1 = timerCountsPerSecond(4);
     T1CONbits.TON = 1; // Turn on Timer1
 
-    T2CON = 0;
     T2CONbits.TCS = 0; // Select internal clock (Osc/2)
-    T2CONbits.TCKPS = 0b01; // Prescale value 1:8
-    PR2 = 10000;
+    T2CONbits.TCKPS = 0b11; // Prescale value 1:256
+    PR2 = timerCountsPerSecond(2);
     TMR2 = 0;
     T2CONbits.TON = 1; // Turn on Timer2
 
@@ -619,7 +635,8 @@ void pinSetup(){
 }
 int main(){
     unsigned char notFinished = TRUE;
-    
+    OC1RS = 10000;
+    OC1R = 300;
 
     oscSetup();
     clearRegisters();
@@ -629,33 +646,78 @@ int main(){
     pinSetup();
     configADC();
     configInterrupt();
+    setMotorSpeed(0,FORWARD,LEFT);
+    setMotorSpeed(0,FORWARD,RIGHT);
+    unsigned char rotateDirection = LEFT;
+    while(1){
+        _LATB8 = 0; 
+        OC1R = 500; 
+        sleep(1);
+        OC1R = 700; 
+        sleep(1);
+        OC1R = 900; 
+        sleep(1);
+        OC1R = 1100; 
+        sleep(1);
+        OC1R = 900; 
+        sleep(1);
+        _LATB8 = 1; 
+        sleep(1);
+        OC1R = 700;
+        sleep(1);
+        OC1R = 300;
+        sleep(1);
+        // while(convertAnalogToVoltage(SATELITE_IR_ANALOG) < THRESHOLD_SATELLITE_IR_VOLTAGE){
+        // switch(rotateDirection){
+        //     case (LEFT):
+        //         sleep(SATELLITE_SLEEP_SECONDS);
+        //         OC1R +=1;
+        //         if (OC1R > 799){
+        //             rotateDirection = RIGHT;
+        //         }
+        //         break;
+        //     case (RIGHT):
+        //         sleep(SATELLITE_SLEEP_SECONDS);
+        //         OC1R -=1;
+        //         if (OC1R < 301){
+        //             rotateDirection = LEFT;
+        //         }
+        //         break;
+        // }    
+    // OC1R = OC1R + 43;
+    // _LATB8 = 1; 
+    }
     // exitLander();
+           // TS tart servo with zero pulse width
     currentState = FOLLOW_LINE;
     while(notFinished){        
         switch(currentState){
             case (FOLLOW_LINE):
                 lineFollow();
                 checkForCanyon();
-                checkForBox();
-                checkForBall();
-                if(hasBall){
-                     
+                if(!hasBall){
+                    checkForBall();
                 }
-                 else{
-                     
-                 }
-                if(tasksDone == 2){
+                else if(!droppedBall){
+                    checkForBox();
+                }
+                else{
                     checkForEnd();
                 }
                 break;
             case (NAVIGATE_CANYON):
                 navigateCanyon();
+                
                 checkForLine();
+
+                
                 break;
             case (STOPPED):
-                setMotorSpeed(0,FORWARD,LEFT);
-                setMotorSpeed(0,FORWARD,RIGHT);
-                notFinished = TRUE;
+                while(1){
+                    setMotorSpeed(0,FORWARD,LEFT);
+                    setMotorSpeed(0,FORWARD,RIGHT);
+                }
+                
                 break;
         }
     }
