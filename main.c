@@ -38,9 +38,9 @@
 #define THRESHOLD_BALL_VOLTAGE 1.8
 
     // Trigger for canyon
-#define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE 2
-#define THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE 2
-#define THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE 2
+#define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE 2.1
+#define THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE 2.1
+#define THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE 2.1
 #define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE .4
 #define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE .4
 
@@ -65,7 +65,7 @@
 
     // Canyon Navigation 
 #define CANYON_BASE_SPEED 800
-#define KP_CANYON .55
+#define KP_CANYON .52
 
 
     // Check for Line (exit canyon)
@@ -94,8 +94,6 @@ int microSteps = 8;
 int FULL_STEPS_PER_REVOLUTION = 200;
 unsigned int ball = 1;
 int gotBall = 0;
-
-
 
 enum ROBOT_STATE{
     STOPPED,
@@ -464,7 +462,7 @@ void adjustSatellite(){
     unsigned char rotateDirection = LEFT;
     driveForSeconds(200,0.3,FORWARD);
     turnForDegrees(300,80,LEFT);
-    lineFollowForSeconds(1.5);
+    lineFollowForSeconds(1.25);
     setMotorSpeed(0,FORWARD,LEFT);
     setMotorSpeed(0,FORWARD,RIGHT);
     
