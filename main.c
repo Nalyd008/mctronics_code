@@ -527,8 +527,8 @@ void timerSetup(){
     T1CONbits.TON = 1; // Turn on Timer1
 
     T2CONbits.TCS = 0; // Select internal clock (Osc/2)
-    T2CONbits.TCKPS = 0b11; // Prescale value 1:256
-    PR2 = timerCountsPerSecond(2);
+    T2CONbits.TCKPS = 0b01; // Prescale value 1:256
+    PR2 = 10000;
     TMR2 = 0;
     T2CONbits.TON = 1; // Turn on Timer2
 
@@ -646,48 +646,8 @@ int main(){
     pinSetup();
     configADC();
     configInterrupt();
-    setMotorSpeed(0,FORWARD,LEFT);
-    setMotorSpeed(0,FORWARD,RIGHT);
-    unsigned char rotateDirection = LEFT;
-    while(1){
-        _LATB8 = 0; 
-        OC1R = 500; 
-        sleep(1);
-        OC1R = 700; 
-        sleep(1);
-        OC1R = 900; 
-        sleep(1);
-        OC1R = 1100; 
-        sleep(1);
-        OC1R = 900; 
-        sleep(1);
-        _LATB8 = 1; 
-        sleep(1);
-        OC1R = 700;
-        sleep(1);
-        OC1R = 300;
-        sleep(1);
-        // while(convertAnalogToVoltage(SATELITE_IR_ANALOG) < THRESHOLD_SATELLITE_IR_VOLTAGE){
-        // switch(rotateDirection){
-        //     case (LEFT):
-        //         sleep(SATELLITE_SLEEP_SECONDS);
-        //         OC1R +=1;
-        //         if (OC1R > 799){
-        //             rotateDirection = RIGHT;
-        //         }
-        //         break;
-        //     case (RIGHT):
-        //         sleep(SATELLITE_SLEEP_SECONDS);
-        //         OC1R -=1;
-        //         if (OC1R < 301){
-        //             rotateDirection = LEFT;
-        //         }
-        //         break;
-        // }    
-    // OC1R = OC1R + 43;
-    // _LATB8 = 1; 
-    }
-    // exitLander();
+    
+    exitLander();
            // TS tart servo with zero pulse width
     currentState = FOLLOW_LINE;
     while(notFinished){        
