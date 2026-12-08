@@ -66,7 +66,7 @@
 #define KP_SPEED_DOWN_TWO_LIGHT_OFF .7
 
     // Canyon Navigation 
-#define CANYON_BASE_SPEED 800
+#define CANYON_BASE_SPEED 700
 #define KP_CANYON .5
 
 
@@ -310,6 +310,12 @@ void getBall(){
 void depositBall() {
      // white is 1
     unsigned char color = checkBallColor();
+    double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
+    while(leftSenseVoltage > THRESHOLD_CHECK_BOX_LEFT_SHARP_VOLTAGE){
+        leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
+        lineFollow();
+    }
+    
     lineFollowForSeconds(.65);
     stopForSeconds(.2);
     turnForDegrees(180,90,LEFT ^ color);
@@ -345,10 +351,10 @@ void navigateCanyon(){
     int leftSpeed = CANYON_BASE_SPEED * (1 - (error * KP_CANYON)) ;
     int rightSpeed = CANYON_BASE_SPEED * (1 + (error * KP_CANYON)) ;
     if (leftSpeed < 0){
-        leftSpeed = 200;
+        leftSpeed = 250;
     }
     if (rightSpeed < 0){
-        rightSpeed = 200;
+        rightSpeed = 250;
     }
     // if(combined > .01){
     //     
