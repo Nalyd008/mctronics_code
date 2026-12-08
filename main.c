@@ -41,8 +41,10 @@
 #define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE 2.1
 #define THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE 2.1
 #define THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE 2.1
-#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE .4
-#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE .4
+#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE_LOW .6
+#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE_LOW .6
+#define THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE_HIGH .8
+#define THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE_HIGH .8
 
     // Trigger for ball drop off
 #define THRESHOLD_CHECK_BOX_LEFT_QRD_VOLTAGE 2.64
@@ -65,7 +67,7 @@
 
     // Canyon Navigation 
 #define CANYON_BASE_SPEED 800
-#define KP_CANYON .52
+#define KP_CANYON .5
 
 
     // Check for Line (exit canyon)
@@ -86,6 +88,7 @@ unsigned int tasksDone = 0;
 
 unsigned char timer1Done = 0;
 unsigned char timer2Done = 0;
+unsigned char timer3Done = 0;
 
 unsigned long oscFreq;
 int oscDiv;
@@ -122,6 +125,11 @@ void _ISR _T2Interrupt(void){
     _T2IF = 0;
     timer2Done = 1;
 }
+void _ISR _T3Interrupt(void){
+    _T3IF = 0;
+    timer3Done = 1;
+}
+
 
 
 
@@ -337,10 +345,10 @@ void navigateCanyon(){
     int leftSpeed = CANYON_BASE_SPEED * (1 - (error * KP_CANYON)) ;
     int rightSpeed = CANYON_BASE_SPEED * (1 + (error * KP_CANYON)) ;
     if (leftSpeed < 0){
-        leftSpeed = 100;
+        leftSpeed = 200;
     }
     if (rightSpeed < 0){
-        rightSpeed = 100;
+        rightSpeed = 200;
     }
     // if(combined > .01){
     //     
@@ -380,26 +388,26 @@ void checkForLine(){
     double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
 
     unsigned int exitDirection = leftLight > rightLight ? LEFT : RIGHT;
+    
     if (middleLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
-        currentState = FOLLOW_LINE;
         driveForSeconds(200,0.3,FORWARD);
         setMotorSpeed(0,LEFT,FORWARD);
         setMotorSpeed(0,RIGHT,FORWARD);
         turnUntilLine(300,exitDirection);
-        lineFollowForSeconds(1);
-        // if(timer2Done){
-        //     driveForSeconds(200,0.3,FORWARD);
-        //     setMotorSpeed(0,LEFT,FORWARD);
-        //     setMotorSpeed(0,RIGHT,FORWARD);
-        //     turnUntilLine(300,exitDirection);
-        //     // we are on line in a direction
-        //     // lineFollowForSeconds(.75);
-        //     // if(convertAnalogToVoltage(LEFT_SHARP_ANALOG) > .8 && convertAnalogToVoltage(RIGHT_SHARP_ANALOG) > .8){
-        //     //     turnForDegrees(300,120,LEFT);
-        //     //     turnUntilLine(300,LEFT);
-        //     // }
-        // }
-        
+        currentState = FOLLOW_LINE;
+//         if(timer3Done){
+//             driveForSeconds(200,0.3,FORWARD);
+//             setMotorSpeed(0,LEFT,FORWARD);
+//             setMotorSpeed(0,RIGHT,FORWARD);
+//             turnUntilLine(300,exitDirection);
+//             // we are on line in a direction
+//             // lineFollowForSeconds(.75);
+//             // if(convertAnalogToVoltage(LEFT_SHARP_ANALOG) > .8 && convertAnalogToVoltage(RIGHT_SHARP_ANALOG) > .8){
+//             //     turnForDegrees(300,120,LEFT);
+//             //     turnUntilLine(300,LEFT);
+//             // }
+//         }
+
         
 
         
@@ -422,12 +430,14 @@ void checkForCanyon(){
     if(leftLight > THRESHOLD_CANYON_LEFT_QRD_VOLTAGE &&
         middleLight > THRESHOLD_CANYON_MIDDLE_QRD_VOLTAGE && 
         rightLight > THRESHOLD_CANYON_RIGHT_QRD_VOLTAGE && 
-        rightSenseVoltage > THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE && 
-        leftSenseVoltage > THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE){ // adjust value?
+        rightSenseVoltage > THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE_LOW &&
+        rightSenseVoltage < THRESHOLD_CANYON_RIGHT_SHARP_VOLTAGE_HIGH &&
+        leftSenseVoltage > THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE_LOW &&
+        leftSenseVoltage < THRESHOLD_CANYON_LEFT_SHARP_VOLTAGE_HIGH){ // adjust value?
         currentState = NAVIGATE_CANYON;
-        TMR2 = 0;
-        PR2 = timerCountsPerSecond(2);
-        timer2Done = 0;
+//        TMR3 = 0;
+//        PR3 = timerCountsPerSecond(1);
+//        timer3Done = 0;
     }
 }
 void checkForBox(){    
@@ -533,7 +543,7 @@ void timerSetup(){
     T3CONbits.TON = 1; // Turn on Timer3
     T3CONbits.TCS = 0; // Select internal clock (Osc/2)
     T3CONbits.TCKPS = 0b11; // Prescale value 1:256
-    PR3 = timerCountsPerSecond(4);
+    PR3 = timerCountsPerSecond(1);
     T3CONbits.TON = 1; // Turn on Timer3
 }
 void pwmSetup(){
