@@ -59,11 +59,11 @@
     // Line Follow
 #define LINE_FOLLOW_BASE_SPEED 600 // WE TWEAKED THESE FOR LINE FOLLOWING
 
-#define KP_SPEED_DOWN_ONE_LIGHT_OFF .85
-#define KP_SPEED_UP_ONE_LIGHT_OFF .85
+#define KP_SPEED_DOWN_ONE_LIGHT_OFF 1
+#define KP_SPEED_UP_ONE_LIGHT_OFF 1
 
-#define KP_SPEED_UP_TWO_LIGHT_OFF .7
-#define KP_SPEED_DOWN_TWO_LIGHT_OFF .7
+#define KP_SPEED_UP_TWO_LIGHT_OFF 1
+#define KP_SPEED_DOWN_TWO_LIGHT_OFF 1
 
     // Canyon Navigation 
 #define CANYON_BASE_SPEED 700
@@ -377,14 +377,14 @@ void lineFollow(){
     int leftSpeed =  LINE_FOLLOW_BASE_SPEED * (1 + (leftLight * KP_SPEED_UP_ONE_LIGHT_OFF) - (rightLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((rightLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + (leftLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
     int rightSpeed = LINE_FOLLOW_BASE_SPEED * (1 + (rightLight * KP_SPEED_UP_ONE_LIGHT_OFF) - (leftLight * KP_SPEED_DOWN_ONE_LIGHT_OFF) - ((leftLight * middleLight) * KP_SPEED_DOWN_TWO_LIGHT_OFF) + (rightLight * middleLight * KP_SPEED_UP_TWO_LIGHT_OFF));
 
-    // if(leftSpeed < 0){
-    //     leftSpeed = abs(leftSpeed);
-    //     leftDir = BACKWARD;
-    // }
-    // if(rightSpeed < 0){
-    //     rightSpeed = abs(rightSpeed);
-    //     rightDir = BACKWARD;
-    // }
+    if(leftSpeed < 0){
+        leftSpeed = abs(leftSpeed);
+        leftDir = BACKWARD;
+    }
+    if(rightSpeed < 0){
+        rightSpeed = abs(rightSpeed);
+        rightDir = BACKWARD;
+    }
 
     setMotorSpeed(leftSpeed,leftDir,LEFT);
     setMotorSpeed(rightSpeed,rightDir,RIGHT);
@@ -476,8 +476,11 @@ void checkForEnd(){
 void adjustSatellite(){
     OC1RS = 10000;
     driveForSeconds(200,0.3,FORWARD);
-    turnForDegrees(300,80,LEFT);
-    lineFollowForSeconds(1.25);
+    turnForDegrees(200,60,LEFT);
+    turnUntilLine(200,LEFT);
+    lineFollowForSeconds(1.5);
+    
+    
     setMotorSpeed(0,FORWARD,LEFT);
     setMotorSpeed(0,FORWARD,RIGHT);
 
