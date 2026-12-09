@@ -116,6 +116,7 @@ unsigned char droppedBall = FALSE;
 void adjustSatellite();
 void depositBall();
 void getBall();
+void lineFollow();
 
 void _ISR _T1Interrupt(void){
     _T1IF = 0;
@@ -474,34 +475,27 @@ void checkForEnd(){
 
 void adjustSatellite(){
     OC1RS = 10000;
-    OC1R = 300;
-    unsigned char rotateDirection = LEFT;
     driveForSeconds(200,0.3,FORWARD);
     turnForDegrees(300,80,LEFT);
     lineFollowForSeconds(1.25);
     setMotorSpeed(0,FORWARD,LEFT);
     setMotorSpeed(0,FORWARD,RIGHT);
+
+    sleep(SATELLITE_SLEEP_SECONDS);
+    static int max_ir_angle = 500;
     
-    while(convertAnalogToVoltage(SATELITE_IR_ANALOG) < THRESHOLD_SATELLITE_IR_VOLTAGE){
-        switch(rotateDirection){
-            case (LEFT):
-                sleep(SATELLITE_SLEEP_SECONDS);
-                OC1R +=1;
-                if (OC1R > 799){
-                    rotateDirection = RIGHT;
-                }
-                break;
-            case (RIGHT):
-                sleep(SATELLITE_SLEEP_SECONDS);
-                OC1R -=1;
-                if (OC1R < 301){
-                    rotateDirection = LEFT;
-                }
-                break;
-        }    // Add increasing duty cycle
+    static double max_ir = 0;
+    OC1R = 350;
+    while (OC1R < 799){
+        OC1R +=1;
+        for(int i = 0; i < 5000; i++);
+        if(convertAnalogToVoltage(SATELITE_IR_ANALOG) > max_ir){
+            max_ir = convertAnalogToVoltage(SATELITE_IR_ANALOG);
+            max_ir_angle = OC1R;
+        }
     }
-    OC1R = OC1R + 43;
-    _LATB8 = 1; 
+    OC1R = max_ir_angle;
+    _LATB8 = 1;
     currentState = STOPPED;
 }
 void exitLander(){
@@ -660,7 +654,6 @@ int main(){
     pinSetup();
     configADC();
     configInterrupt();
-    
     exitLander();
            // TS tart servo with zero pulse width
     currentState = FOLLOW_LINE;
