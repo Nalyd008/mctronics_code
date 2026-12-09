@@ -310,14 +310,14 @@ void lineFollowForSeconds(double seconds){
 void getBall(){
     lineFollowForSeconds(.15);
     stopForSeconds(.2);
-    turnForDegrees(240, 90, LEFT);
+    turnForDegrees(180, 90, LEFT);
     stopForSeconds(.2);
     driveForSeconds(240,2.5,BACKWARD);    
     stopForSeconds(.75);
-    driveUntilLine(240,FORWARD);
+    driveUntilLine(300,FORWARD);
     driveForSeconds(240,.4,FORWARD);  
     stopForSeconds(.2);
-    turnUntilLine(240,RIGHT);
+    turnUntilLine(180,RIGHT);
     stopForSeconds(.2);
 
     hasBall = TRUE;
@@ -333,7 +333,7 @@ void depositBall() {
     
     lineFollowForSeconds(.59);
     stopForSeconds(.2);
-    turnForDegrees(240,90,LEFT ^ color);
+    turnForDegrees(180,90,LEFT ^ color);
     stopForSeconds(.2);
     driveForSeconds(100,.1,BACKWARD);
     driveForSeconds(200,.6,BACKWARD);
@@ -344,7 +344,7 @@ void depositBall() {
     driveForSeconds(100,.1,FORWARD);
     driveForSeconds(200,.6,FORWARD);
     stopForSeconds(.2);
-    turnUntilLine(240,color);
+    turnUntilLine(200,color);
     // turnForDegrees(180,90,RIGHT ^ color);
     stopForSeconds(.2);
     lineFollowForSeconds(.75);
