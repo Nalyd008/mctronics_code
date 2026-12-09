@@ -344,6 +344,9 @@ void navigateCanyon(){
     rightSenseVoltage = rightSenseVoltage * rightSenseVoltage;
     leftSenseVoltage = leftSenseVoltage * leftSenseVoltage;
     double error = (leftSenseVoltage - rightSenseVoltage);   
+
+    unsigned char leftDir = FORWARD;
+    unsigned char rightDir = FORWARD;
     
     // if(rightSenseVoltage < .2 && leftSenseVoltage < .2){
     //     speedMultiplier = .35;
@@ -351,19 +354,29 @@ void navigateCanyon(){
 
     int leftSpeed = CANYON_BASE_SPEED * (1 - (error * KP_CANYON)) ;
     int rightSpeed = CANYON_BASE_SPEED * (1 + (error * KP_CANYON)) ;
-    if (leftSpeed < 0){
-        leftSpeed = 250;
+    if(leftSpeed < 0){
+        leftSpeed = abs(leftSpeed);
+        leftDir = BACKWARD;
     }
-    if (rightSpeed < 0){
-        rightSpeed = 250;
+    if(rightSpeed < 0){
+        rightSpeed = abs(rightSpeed);
+        rightDir = BACKWARD;
     }
+    // if (leftSpeed < 0){
+    //     leftSpeed = 50;
+    // }
+    // if (rightSpeed < 0){
+    //     rightSpeed = 50;
+    // }
+
+    
     // if(combined > .01){
     //     
     // }
 
 
-    setMotorSpeed(leftSpeed,FORWARD,LEFT);
-    setMotorSpeed(rightSpeed,FORWARD,RIGHT);
+    setMotorSpeed(leftSpeed,leftDir,LEFT);
+    setMotorSpeed(rightSpeed,rightDir,RIGHT);
 }
 void lineFollow(){
     double leftLight = convertAnalogToDecimal(LEFT_QRD_ANALOG);
