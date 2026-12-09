@@ -35,7 +35,7 @@
 #define BALL_IR_ANALOG ADC1BUF0
 #define END_QRD_ANALOG ADC1BUF12
 //Threshold values REMEMBER BLACK = HIGH ON QRDs
-#define THRESHOLD_BALL_VOLTAGE 1.8
+#define THRESHOLD_BALL_VOLTAGE 1.85
 
     // Trigger for canyon
 #define THRESHOLD_CANYON_LEFT_QRD_VOLTAGE 2.1
@@ -59,22 +59,25 @@
     // Line Follow
 #define LINE_FOLLOW_BASE_SPEED 600 // WE TWEAKED THESE FOR LINE FOLLOWING
 
-#define KP_SPEED_DOWN_ONE_LIGHT_OFF 1
-#define KP_SPEED_UP_ONE_LIGHT_OFF 1
+#define KP_SPEED_DOWN_ONE_LIGHT_OFF .8
+#define KP_SPEED_UP_ONE_LIGHT_OFF .8
 
-#define KP_SPEED_UP_TWO_LIGHT_OFF 1
-#define KP_SPEED_DOWN_TWO_LIGHT_OFF 1
+#define KP_SPEED_UP_TWO_LIGHT_OFF 1.1
+
+#define KP_SPEED_DOWN_TWO_LIGHT_OFF 1.1
 
     // Canyon Navigation 
 #define CANYON_BASE_SPEED 700
-#define KP_CANYON .5
+#define KP_CANYON .515
 
 
     // Check for Line (exit canyon)
 #define THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE 0.35
 #define THRESHOLD_CHECK_LINE_MIDDLE_QRD_VOLTAGE 0.35
 #define THRESHOLD_CHECK_LINE_RIGHT_QRD_VOLTAGE 0.35
-#define TIME_STOP_WHEN_LOSE_LINE_SECONDS 0.5
+#define THRESHOLD_CHECK_LINE_LEFT_SHARP_VOLTAGE 1.2
+#define THRESHOLD_CHECK_LINE_RIGHT_SHARP_VOLTAGE 1.2
+#define TIME_STOP_WHEN_LOSE_LINE_SECONDS 1
 
     // Satellite Alignment
 #define THRESHOLD_SATELLITE_LEFT_SHARP_VOLTAGE .4 // greater than
@@ -252,8 +255,8 @@ void driveForSeconds(double speed, double seconds, unsigned char direction){
     timer1Done = 0;
     while(!timer1Done);
 
-    setMotorSpeed(0,FORWARD ^ direction,LEFT);
-    setMotorSpeed(0,FORWARD ^ direction,RIGHT);
+    setMotorSpeed(0,FORWARD,LEFT);
+    setMotorSpeed(0,FORWARD,RIGHT);
 }
 void stopForSeconds(double seconds){
     driveForSeconds(0,seconds,1);
@@ -271,6 +274,8 @@ void driveUntilLine(double speed, unsigned char direction){
         setMotorSpeed(speed,FORWARD ^ direction ,LEFT);
         setMotorSpeed(speed,FORWARD ^ direction,RIGHT);
     }
+    setMotorSpeed(0,FORWARD,LEFT);
+    setMotorSpeed(0,FORWARD,RIGHT);
 }
 void turnUntilLine(double speed, unsigned char direction){
     double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);;
@@ -279,6 +284,9 @@ void turnUntilLine(double speed, unsigned char direction){
         setMotorSpeed(speed,FORWARD ^ direction,LEFT);
         setMotorSpeed(speed,BACKWARD ^ direction ,RIGHT);
     }
+    turnForDegrees(speed,5,direction);
+    setMotorSpeed(0,FORWARD,LEFT);
+    setMotorSpeed(0,FORWARD,RIGHT);
 }
 unsigned char checkBallColor(){
     /*Returns 1 for WHITE, 0 for BLACK*/ 
@@ -296,15 +304,21 @@ void lineFollowForSeconds(double seconds){
     while(!timer1Done){
         lineFollow();
     }
+    setMotorSpeed(0,FORWARD,LEFT);
+    setMotorSpeed(0,FORWARD,RIGHT);
 }
 void getBall(){
-    lineFollowForSeconds(.425);
-    turnForDegrees(180, 90, LEFT);
-    driveForSeconds(180,2.5,BACKWARD);    
+    lineFollowForSeconds(.15);
+    stopForSeconds(.2);
+    turnForDegrees(240, 90, LEFT);
+    stopForSeconds(.2);
+    driveForSeconds(240,2.5,BACKWARD);    
     stopForSeconds(.75);
-    driveUntilLine(180,FORWARD);
-    driveForSeconds(180,.75,FORWARD);  
-    turnUntilLine(180,RIGHT);
+    driveUntilLine(240,FORWARD);
+    driveForSeconds(240,.4,FORWARD);  
+    stopForSeconds(.2);
+    turnUntilLine(240,RIGHT);
+    stopForSeconds(.2);
 
     hasBall = TRUE;
 }
@@ -317,20 +331,20 @@ void depositBall() {
         lineFollow();
     }
     
-    lineFollowForSeconds(.65);
+    lineFollowForSeconds(.59);
     stopForSeconds(.2);
-    turnForDegrees(180,90,LEFT ^ color);
+    turnForDegrees(240,90,LEFT ^ color);
     stopForSeconds(.2);
     driveForSeconds(100,.1,BACKWARD);
     driveForSeconds(200,.6,BACKWARD);
     stopForSeconds(.2);
     _LATB9 = 1; // solenoid trigger on 
-    stopForSeconds(.75);
+    stopForSeconds(.5);
     _LATB9 = 0; // solenoid trigger off
     driveForSeconds(100,.1,FORWARD);
     driveForSeconds(200,.6,FORWARD);
     stopForSeconds(.2);
-    turnUntilLine(180,color);
+    turnUntilLine(240,color);
     // turnForDegrees(180,90,RIGHT ^ color);
     stopForSeconds(.2);
     lineFollowForSeconds(.75);
@@ -407,13 +421,17 @@ void checkForLine(){
     double middleLight = convertAnalogToVoltage(MIDDLE_QRD_ANALOG);
     double rightLight = convertAnalogToVoltage(RIGHT_QRD_ANALOG);
 
+    double rightSenseVoltage = convertAnalogToVoltage(RIGHT_SHARP_ANALOG) * 1.15; // adjust these values for differences in robots
+    double leftSenseVoltage = convertAnalogToVoltage(LEFT_SHARP_ANALOG);
     unsigned int exitDirection = leftLight > rightLight ? LEFT : RIGHT;
     
     if (middleLight < THRESHOLD_CHECK_LINE_LEFT_QRD_VOLTAGE){
-        driveForSeconds(200,0.3,FORWARD);
-        setMotorSpeed(0,LEFT,FORWARD);
-        setMotorSpeed(0,RIGHT,FORWARD);
-        turnUntilLine(300,exitDirection);
+        if(rightSenseVoltage < THRESHOLD_CHECK_LINE_RIGHT_SHARP_VOLTAGE && leftSenseVoltage < THRESHOLD_CHECK_LINE_LEFT_SHARP_VOLTAGE){
+            driveForSeconds(200,0.3,FORWARD);
+            setMotorSpeed(0,LEFT,FORWARD);
+            setMotorSpeed(0,RIGHT,FORWARD);
+            turnUntilLine(300,exitDirection);
+        }
         currentState = FOLLOW_LINE;
 //         if(timer3Done){
 //             driveForSeconds(200,0.3,FORWARD);
@@ -491,20 +509,22 @@ void adjustSatellite(){
     driveForSeconds(200,0.3,FORWARD);
     turnForDegrees(200,60,LEFT);
     turnUntilLine(200,LEFT);
-    lineFollowForSeconds(1.5);
-    
+    lineFollowForSeconds(1.75);
+    turnForDegrees(200,20,RIGHT);
     
     setMotorSpeed(0,FORWARD,LEFT);
     setMotorSpeed(0,FORWARD,RIGHT);
 
     sleep(SATELLITE_SLEEP_SECONDS);
+    // turnForDegrees(100,10,RIGHT);
+
     static int max_ir_angle = 500;
     
     static double max_ir = 0;
     OC1R = 350;
     while (OC1R < 799){
         OC1R +=1;
-        for(int i = 0; i < 5000; i++);
+        for(int i = 0; i < 3500; i++);
         if(convertAnalogToVoltage(SATELITE_IR_ANALOG) > max_ir){
             max_ir = convertAnalogToVoltage(SATELITE_IR_ANALOG);
             max_ir_angle = OC1R;
